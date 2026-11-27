@@ -9,6 +9,7 @@ import { clipDuration, clipEvents, hasClip } from './soldier.js';
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), C2 = new THREE.Vector3();
 const LA = new THREE.Vector3(), LB = new THREE.Vector3(), WC = new THREE.Vector3();
+const _sc = new THREE.Vector3();   // (acquire: squad centre)
 const WIN_OUT = 0.3, WIN_COS = 0.17;   // window point past the facade (m); widest angle out of a window: ~80 deg off its normal
 const rf = (a, b) => a + Math.random() * (b - a);
 const TRACER = { RU: [0.62, 1.0, 0.34], UA: [1.0, 0.42, 0.14] }; // green-yellow / orange-red burning tracer compound
@@ -109,7 +110,7 @@ export class Combat {
       // v8 tactical reload: a lull (no target for 3 s, standing still, magazine under a third) - he tops up before the next contact;
       // the part-used magazine is kept (finishReload), unlike the emergency reload when the rifle runs dry
       else if (s.lullT > 3 && (s.weapon.type === 'rifle' || s.weapon.type === 'pistol') && s.inMag > 0 && s.inMag < s.weapon.mag / 3 && s.mags > 0 &&
-        !(s.reloadT > 0) && s.vel.lengthSq() < 0.05 && !s.noRifle && !s.supportClip && !s.dragging && !s.aboard && s.effective) this.startReload(s);
+        !(s.reloadT > 0) && s.vel.lengthSq() < 0.05 && !s.noRifle && !s.supportClip && !s.dragging && !s.aboard && s.effective && !(this.buddy(s)?.reloadT > 0)) this.startReload(s);   /* (s6: not while his buddy reloads) */
       return;
     }
     if (s.noRifle || s.supportClip) return;                          // busy on the launcher / drone controls
@@ -141,8 +142,16 @@ export class Combat {
     if (W.type === 'at') { this.fireRpg(s, t); return; }
     if (s.burstLeft <= 0) s.burstLeft = Math.round(rf(W.burst[0], W.burst[1] + 0.49));
     s.burstLeft--; s.inMag--;
-    s.fireCd = s.burstLeft > 0 ? 60 / W.rof : rf(W.burstGap[0], W.burstGap[1]) * (1 + s.suppression / 60);
+    s.fireCd = s.burstLeft > 0 ? 60 / W.rof : rf(W.burstGap[0], W.burstGap[1]) * (1 + s.suppression / 60) * this.teamPace(s);
     this.fireSmallArms(s, t, W);
+  }
+  // s6 fire rotation (squad.leaderTick): the firing team shoots fast, the resting team slow aimed shots; a man whose buddy is
+  // reloading covers him. Riflemen only (the MG is the base of fire either way).
+  buddy(s) { const sq = s.squad, b = sq?.soldiers[s.idx ^ 1]; return b && b !== s && b.effective && !b.aboard ? b : null; }
+  teamPace(s) {
+    const at = s.squad?.activeTeam; if (at == null || s.weapon.type !== 'rifle') return 1;
+    const k = s.idx % 2 === at ? 0.7 : 1.9;
+    return this.buddy(s)?.reloadT > 0 ? Math.min(k, 0.65) : k;
   }
   shotClear(s, t) { return this.canSee(s, t) || (s.tgtFoliage && (this.canSee(s, t, 'veg') || (this.roughFix(t) && this.canSee(s, t, true)))); }   // (a few segment tests per round: cheap)
   // ---- fire at ground (suppressive / recon-by-fire on a point the player clicked, without a spotted target)
@@ -196,13 +205,16 @@ export class Combat {
     const range = s.weapon.range;
     // focus target from orders first
     const cands = [];
+    // s6: fire spread over the enemy - a man already taken by mates costs, and each man favours targets on his own side of the line
+    const fc = sq.facing ?? s.heading, rx = Math.cos(fc), rz = -Math.sin(fc), c0 = sq.center(_sc), latM = THREE.MathUtils.clamp(((s.pos.x - c0.x) * rx + (s.pos.z - c0.z) * rz) / 8, -1, 1);
+    const spread = e => { let n = 0; for (const m of sq.soldiers) if (m !== s && m.target === e) n++; const d = Math.hypot(e.pos.x - c0.x, e.pos.z - c0.z) || 1, latT = THREE.MathUtils.clamp(((e.pos.x - c0.x) * rx + (e.pos.z - c0.z) * rz) / Math.max(15, d * 0.4), -1, 1); return n * 7 + Math.abs(latM - latT) * 5; };
     const consider = (t, prio) => { const d = Math.hypot(t.pos.x - s.pos.x, t.pos.z - s.pos.z); if (d > range) return; cands.push([t, d - prio]); };
     for (const u of g.enemiesOf(sq.side)) {
       if (!g.seen(sq.side, u, s.pos)) continue;
       if (u.type === 'vehicle') { if (!u.destroyed) consider(u, s.weaponKey === 'rpg7' ? 120 : (s.rpg22 > 0 && Math.hypot(u.pos.x - s.pos.x, u.pos.z - s.pos.z) < 160) ? 90 : -40); continue; }
       const focus = sq.focus === u ? 30 : 0;
       // priority: machine gunners and anti-tank gunners first, then leaders; men in the open over men behind cover
-      for (const e of u.soldiers) if (e.effective && e.inside !== 'btr' && !e.cellar) consider(e, focus + (e.inBuilding ? -10 : 0) + (e.weaponKey === 'pkm' ? 25 : 0) + (e.weaponKey === 'rpg7' || e.rpg22 > 0 ? 18 : 0) + (e.role?.leader ? 10 : 0) + (e.vel.lengthSq() > 1 ? 12 : 0) - (this.g.nav.coverFrom(e.pos.x, e.pos.z, s.pos.x, s.pos.z) * 15));
+      for (const e of u.soldiers) if (e.effective && e.inside !== 'btr' && !e.cellar) consider(e, focus - spread(e) + (e.inBuilding ? -10 : 0) + (e.weaponKey === 'pkm' ? 25 : 0) + (e.weaponKey === 'rpg7' || e.rpg22 > 0 ? 18 : 0) + (e.role?.leader ? 10 : 0) + (e.vel.lengthSq() > 1 ? 12 : 0) - (this.g.nav.coverFrom(e.pos.x, e.pos.z, s.pos.x, s.pos.z) * 15));
     }
     // an RPG gunner on his AK goes back to the launcher as soon as there is armour in its reach and a rocket left
     if (s.origWeapon?.key === 'rpg7' && (s.origWeapon.mags > 0 || s.origWeapon.inMag > 0) && cands.some(c => c[0].type === 'vehicle' && !c[0].destroyed && Math.hypot(c[0].pos.x - s.pos.x, c[0].pos.z - s.pos.z) < WEAPONS.rpg7.range)) { this.swapBack(s); return this.acquire(s); }

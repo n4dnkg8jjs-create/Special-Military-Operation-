@@ -356,7 +356,7 @@ export class Squad {
     this.leaveBuilding();
     if (this.mounted && this.carrier) { this.carrier.orderMove(x, z, facing, run); return; }
     this.order = { type: 'move', x, z, facing, width, run };
-    this.run = run; this.facing = facing;
+    this.run = run; this.facing = facing; this.facedTo = null; this.faceT = this.game.time + 4;
     if (this.pinned && this.side === 'player') this.game.hud?.alert(`${this.name} is pinned down — crawling`, 'bad');
     const thr = this.threatPoint();
     const slots = this.formationSlots(x, z, facing, width, { thr });
@@ -1002,6 +1002,7 @@ export class Squad {
       h.dragging = null; h.dragPhase = null; h.path = null; h.goal = null; h.stance = 'prone'; h.goProneT = this.game.time + 4;
     }
     this.seekCover();
+    this.leaderTick();
     // stance from situation
     // an ATGM team with the launcher out kneels round it (support.js keeps the crew crouched every frame): no stand-up here, or
     // the loader / bearer bob up for one frame every think tick (idle_rifle <-> crouch_idle cross-fades: 'constantly squatting')
@@ -1031,6 +1032,38 @@ export class Squad {
     }
     if (this.trench) this.trenchThink();
     if (this.building?.cellar) this.cellarThink();
+  }
+  // ---- squad leader (s6): the men act on the leader's word while they hold the ground they were sent to
+  //  * fire teams A / B (alternate men, buddies in different teams): in a firefight one team keeps up a high rate of fire while the
+  //    other fires slow aimed shots and takes its head down under suppression; they swap every 7-12 s, so the squad's fire never
+  //    stops and no man is up all the time. Nobody tops up his magazine while his buddy is reloading; a man whose buddy is
+  //    reloading covers him (combat.js). Men spread their fire over the enemy, each taking the ones on his own side of the line.
+  //  * a threat from a flank (> 55 deg off the line's facing): the leader turns the line to face it - the same ordered spot and
+  //    width, new covered slots (formationSlots: never more than ~12 m from the ordered spot), short crouched moves.
+  leaderTick() {
+    const g = this.game, now = g.time;
+    const men = this.effective.filter(s => !s.aboard && !s.cqb && !s.cellar && !s.cellarMove);
+    const contact = this.underFireT < 5 || men.some(s => s.target);
+    if (!contact || men.length < 3) { this.activeTeam = null; return; }
+    if (this.activeTeam == null || now > (this.teamSwapT ?? 0)) { this.activeTeam = this.activeTeam == null ? 0 : 1 - this.activeTeam; this.teamSwapT = now + 7 + Math.random() * 5; }
+    this.faceThreat(men);
+  }
+  faceThreat(men) {
+    const g = this.game, O = this.order;
+    if (!O || O.type !== 'move' || this.mounted || this.routing || this.building || this.trench || this.pinned || this.inCellar) return;
+    if (men.some(s => (s.path && s.pathI < s.path.length) || s.pathReq || s.shareTok || s.waitTeam || s.dragging || s.inBuilding || s.trenchSys)) return;   // (only a line that has arrived)
+    if (g.time < (this.faceT ?? 0) || (this.humanCmd() && g.time - (this.cmdT ?? -99) < 6)) return;
+    const thr = this.threatPoint(); if (!thr || Math.hypot(thr[0] - O.x, thr[1] - O.z) < 25) return;
+    const h = Math.atan2(thr[0] - O.x, thr[1] - O.z), f0 = this.facedTo ?? O.facing;
+    if (Math.abs(angDiff(h, f0)) < 0.96) return;
+    this.faceT = g.time + 15; this.facedTo = h; this.facing = h;
+    const slots = this.formationSlots(O.x, O.z, h, O.width || 18, { thr });
+    const right = [Math.cos(h), -Math.sin(h)], lat = p => p[0] * right[0] + p[1] * right[1];
+    const ms = [...men].sort((a, b) => lat([a.pos.x, a.pos.z]) - lat([b.pos.x, b.pos.z])), ss = slots.slice(0, ms.length).sort((a, b) => lat(a) - lat(b));
+    ms.forEach((s, i) => {
+      const p = ss[i]; s.goalHeading = h; if (!p || Math.hypot(p[0] - s.pos.x, p[1] - s.pos.z) < 2.5) return;
+      s.goal = p; s.crawl = s.suppression > 40; s.coverT = g.time + 8; g.requestPath(s, s.pos.x, s.pos.z, p[0], p[1], 0.45, false, { threat: thr });
+    });
   }
   // individual initiative: a man caught in the open while his squad is halted and taking fire scrambles to the
   // nearest real cover against his target (a few metres, never far from where he was ordered)
@@ -1136,7 +1169,9 @@ export class Squad {
     // heavily suppressed: duck behind the wall / window sill, pop up for a burst, duck again
     if (s.suppression > 55 || this.pinned) {
       s.duckT = (s.duckT ?? 0) - dt;
-      if (s.duckT <= 0) { s.ducking = !s.ducking; s.duckT = s.ducking ? 1.2 + s.suppression / 35 + Math.random() * 1.5 : 0.8 + Math.random() * 0.9; }
+      // (s6: the firing team stays up longer and ducks briefly, the resting team the other way round - fire rotates, leaderTick)
+      const tk = this.activeTeam == null ? 1 : s.idx % 2 === this.activeTeam ? 0.45 : 1.6;
+      if (s.duckT <= 0) { s.ducking = !s.ducking; s.duckT = s.ducking ? (1.2 + s.suppression / 35 + Math.random() * 1.5) * tk : (0.8 + Math.random() * 0.9) / tk; }
       if (s.suppression > 92) s.ducking = true;
     } else s.ducking = false;
     if (s.state === 'dead' || s.state === 'evac') { s.vel.set(0, 0, 0); s.animate(dt, g.camDist(s.pos)); s.sync(); return; }
