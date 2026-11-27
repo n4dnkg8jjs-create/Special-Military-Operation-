@@ -71,7 +71,7 @@ export class Game {
     await new Promise(r => setTimeout(r, 20)); await simplifierReady;   // (distance LODs for heavy templates: world/instancer.js)
     // world generation is fully seeded so a map looks identical on every load
     const rnd = Math.random; Math.random = mulberry(MAP.sizeM * 31 + (MAP.kind === 'rural' ? 7 : 3));
-    this.city = new (MAP.kind === 'rural' ? Farmland : City)(this.scene, this.assets, this.opts.quality);
+    this.city = new (MAP.kind === 'rural' ? Farmland : City)(this.scene, this.assets, this.opts.quality); this.city.game = this;   /* (bridges: a collapse reaches the units) */
     if (MAP.fog && this.scene.fog) this.scene.fog.density = MAP.fog;
     try { this.city.build(); } finally { this.genRandom = Math.random; }
     this.nav = this.city.nav; this.nav.roadDist?.();   // road-centre distance field for vehicle routing, built once up front

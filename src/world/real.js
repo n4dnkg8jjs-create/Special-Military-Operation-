@@ -32,7 +32,8 @@ import { ruinsSetup, ruinTpl, ruinsHeat } from './ruins.js';
 import { MAPS } from './maps.js';
 import ROBOTYNE from './real/robotyne_osm.js';
 import AVDIIVKA from './real/avdiivka_osm.js';
-import { SYNTH_DATA } from './real/synth.js';   /* generated layouts in the same format: rural / river / greyzone */
+import { SYNTH_DATA } from './real/synth.js';
+import { Bridges } from './bridges.js';   /* generated layouts in the same format: rural / river / greyzone */
 
 export const REAL_DATA = { robotyne: ROBOTYNE, avdiivka: AVDIIVKA, ...SYNTH_DATA };
 // OSM tracks / service roads that stop in the open (the mapper stopped, or the way was clipped oddly) would read in the
@@ -348,6 +349,7 @@ const Real = {
     const trackTex = T.track?.map || T.dirt?.map;
     this.trackMat = mkTrack(T.track ? 0xffffff : 0xb0a28a, trackTex);
     const gravelMat = mkTrack(T.track ? 0xd9d2c4 : 0xc4b9a4, trackTex); gravelMat.customProgramCacheKey = this.trackMat.customProgramCacheKey;
+    if (this.osm.lines?.some(l => l.t === 'river')) { const BR = this.brs(); for (const m of [asphalt, walkM, this.trackMat, gravelMat]) BR.patchRoad(m); }   /* (bridges v1: the road over a fallen span is cut away) */
     const B = { asphalt: new GeoBuf(true), walk: new GeoBuf(true), track: new GeoBuf(), gravel: new GeoBuf() }, dashes = [], curbs = [];
     // roads v2 (roadmesh.js): every carriageway at one level (ROAD_Y), merged into one filleted surface per chunk,
     // pavements around it, kerbs along its outline; dirt / gravel tracks stay strip ribbons (directional rut texture) at
@@ -968,13 +970,47 @@ const Real = {
   // Where a road crosses, the hollow stops short on both sides and the road runs over on the solid ground between - an
   // earth dam with a culvert through it, the usual crossing of these rivers. Vehicles cross nowhere else (nav.veh = 2 on
   // the water); men wade, slowly.
-  // water v2: the surface height at (x, z) or null (shells / bullets / waders: combat.js, particles.js)
-  waterY(x, z) { if (!this.water) return null; const k = this.nav.idx(x, z); return k >= 0 && this.water[k] ? -RIVER.water : null; },
+  // water v2: the surface height at (x, z) or null (shells / bullets / waders: combat.js, particles.js); not on a standing bridge deck
+  waterY(x, z) { if (!this.water) return null; const k = this.nav.idx(x, z); return k >= 0 && this.water[k] && !this.bridges?.at(x, z) ? -RIVER.water : null; },
+  brs() { return this.bridges ||= new Bridges(this); },
+  collapseBridge(i) { this.bridges?.collapse(i, this.game); },
   riverReal(l, soft, N, half) {
     const T = this.terrain, W = RIVER, P = densify(l.pts, 3), runs = T.runs(P, W.gap).filter(r => r.length > 3);
     T.balka(P, { top: W.top, bot: W.bot, depth: W.depth, gap: W.gap });
     const pos = [], uv = [], idx = [], head = [], col = [], ACROSS = [[1, 0], [0.8, 1], [0, 1], [-0.8, 1], [-1, 0]];   /* (waterline ~12 m out: the last 3 m of the sheet thin out to nothing over the mud) */
     this.nav.veh ||= new Uint8Array(this.nav.n * this.nav.n);
+    // bridges v1: every road crossing (a gap between two runs of the hollow, where the old map had an earth dam + culvert) becomes a
+    // channel cut through under the road, spanned by a concrete beam bridge (world/bridges.js) - destructible
+    const gapEnds = new Set(), BR = this.brs(), wSet = k => { (this.water ||= new Uint8Array(this.nav.n * this.nav.n))[k] = 1; };
+    for (let k = 0; k < runs.length - 1; k++) {
+      const A = runs[k][runs[k].length - 1], B = runs[k + 1][0], ia = P.indexOf(A), ib = P.indexOf(B); if (ia < 0 || ib <= ia + 1) continue;
+      const G = P.slice(ia, ib + 1), on = G.filter(p => onRoad(p[0], p[1], 0.5)); if (!on.length) continue;
+      const C = on[Math.floor(on.length / 2)];
+      let best = 0, bs = -1; for (let a = 0; a < Math.PI; a += Math.PI / 36) { let n = 0; for (let t = -14; t <= 14; t++) if (onRoad(C[0] + Math.cos(a) * t, C[1] + Math.sin(a) * t, 0.2)) n++; if (n > bs) { bs = n; best = a; } }
+      const ux = Math.cos(best), uz = Math.sin(best); let w0 = 0, w1 = 0; while (w0 < 8 && onRoad(C[0] - uz * w0, C[1] + ux * w0, 0)) w0 += 0.25; while (w1 < 8 && onRoad(C[0] + uz * w1, C[1] - ux * w1, 0)) w1 += 0.25;
+      const hw = THREE.MathUtils.clamp((w0 + w1) / 2, 2.2, 5);
+      const ri = Math.max(1, G.indexOf(C)), rv = [G[Math.min(G.length - 1, ri + 1)][0] - G[ri - 1][0], G[Math.min(G.length - 1, ri + 1)][1] - G[ri - 1][1]], rl = Math.hypot(rv[0], rv[1]) || 1;
+      const sinA = Math.abs((rv[0] * uz - rv[1] * ux) / rl), span = THREE.MathUtils.clamp(15 / Math.max(0.45, sinA), 15, 26);
+      const g0 = T.heightAt(C[0], C[1]);   /* (the bed: ground less the cut - the height field is rebuilt later) */
+      T.addRelief({ type: 'ditch', pts: G, top: 7, bot: 3.2, depth: 2.4, bermSide: 0, bermW: 0, bermH: 0, soft: true, reach: 8 });
+      BR.add(C, [ux, uz], hw, span, g0 - 2.4);
+      gapEnds.add(A); gapEnds.add(B);
+      /* the water strip on through the channel (a little into the runs' end caps) */
+      const b0 = pos.length / 3; let along = 0;
+      for (let i = 0; i < G.length; i++) {
+        const a = G[Math.max(0, i - 1)], c = G[Math.min(G.length - 1, i + 1)], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L;
+        if (i) along += Math.hypot(G[i][0] - G[i - 1][0], G[i][1] - G[i - 1][1]);
+        for (const [o, al] of [[1, 0], [0.6, 1], [0, 1], [-0.6, 1], [-1, 0]]) { pos.push(G[i][0] + nx * 5.4 * o, -W.water, G[i][1] + nz * 5.4 * o); uv.push(5.4 * o / 7, along / 7); col.push(1, 1, 1, al); }
+        if (i) for (let q = 0; q < 4; q++) { const kk = b0 + i * 5 + q, j = kk - 5; idx.push(j, kk, j + 1, j + 1, kk, kk + 1); }
+      }
+      /* nav: the channel is water (no vehicles, men wade) except the deck itself */
+      for (const [ax, az] of G) for (let z = Math.floor(az - 6); z <= az + 6; z++) for (let x = Math.floor(ax - 6); x <= ax + 6; x++) {
+        if (Math.hypot(x + 0.5 - ax, z + 0.5 - az) > 5.5 || BR.at(x + 0.5, z + 0.5, -0.3)) continue;
+        const kk = this.nav.idx(x + 0.5, z + 0.5); if (kk >= 0) { this.nav.veh[kk] = 2; if (this.nav.cost[kk] < 7) this.nav.cost[kk] = 7; wSet(kk); }
+      }
+      /* and under the deck it is water too (once the span is down, or for a shell that misses it) */
+      for (const [ax, az] of G) for (let z = Math.floor(az - 6); z <= az + 6; z++) for (let x = Math.floor(ax - 6); x <= ax + 6; x++) { if (Math.hypot(x + 0.5 - ax, z + 0.5 - az) > 5.5) continue; const kk = this.nav.idx(x + 0.5, z + 0.5); if (kk >= 0) wSet(kk); }
+    }
     for (const run of runs) {
       /* the water sheet a little past both ends of the run (it runs in under the bank: the hollow's end is a round cap) */
       const e = (a, b, k) => { const L = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; return [a[0] + (a[0] - b[0]) / L * k, a[1] + (a[1] - b[1]) / L * k]; };
@@ -990,7 +1026,7 @@ const Real = {
         if (Math.hypot(x + 0.5 - ax, z + 0.5 - az) > W.half) continue;
         const k = this.nav.idx(x + 0.5, z + 0.5); if (k >= 0) { this.nav.veh[k] = 2; if (this.nav.cost[k] < 7) this.nav.cost[k] = 7; (this.water ||= new Uint8Array(this.nav.n * this.nav.n))[k] = 1; }
       }
-      for (const [end, nb] of [[run[0], run[1]], [run[run.length - 1], run[run.length - 2]]]) if (Math.abs(end[0]) < half - 40 && Math.abs(end[1]) < half - 40) head.push([e(end, nb, 11.5), Math.atan2(end[0] - nb[0], end[1] - nb[1])]);
+      for (const [end, nb] of [[run[0], run[1]], [run[run.length - 1], run[run.length - 2]]]) if (Math.abs(end[0]) < half - 40 && Math.abs(end[1]) < half - 40 && !gapEnds.has(end)) head.push([e(end, nb, 11.5), Math.atan2(end[0] - nb[0], end[1] - nb[1])]);
       for (let i = 0; i < run.length - 1; i++) { const [ax, az] = run[i], [bx, bz] = run[i + 1]; for (let z = Math.floor(Math.min(az, bz) - 24); z <= Math.max(az, bz) + 24; z++) for (let x = Math.floor(Math.min(ax, bx) - 24); x <= Math.max(ax, bx) + 24; x++) { const d = segD(x + 0.5, z + 0.5, ax, az, bx, bz), ii = x + half, jj = z + half; if (d < 24 && ii >= 0 && jj >= 0 && ii < N && jj < N) soft[jj * N + ii] = Math.max(soft[jj * N + ii], Math.round(255 * Math.min(1, (24 - d) / 5))); } }
     }
     this.nav.vehDirty = true; this.riverRuns = (this.riverRuns || []).concat(runs);
@@ -1029,6 +1065,10 @@ const Real = {
     wm.customProgramCacheKey = () => 'river_water_v4';
     const water = new THREE.Mesh(g, wm);
     water.name = 'river_water'; water.renderOrder = 1; water.receiveShadow = true; this.scene.add(water);
+    if (BR.list.length) {
+      BR.build(this.scene, { concrete: new THREE.MeshStandardMaterial({ color: 0x9a968d, roughness: 0.95 }), steel: new THREE.MeshStandardMaterial({ color: 0x4a4c48, roughness: 0.7, metalness: 0.4 }) });
+      if (!this._brGH) { this._brGH = true; const base = this.groundHeight.bind(this); this.groundHeight = (x, z) => { const b = BR.at(x, z); return b ? b.deckY : base(x, z); }; }   /* (on a standing deck: its top) */
+    }
     water.onBeforeRender = () => { rip.offset.y = (performance.now() * 0.000006) % 1; uT.value = performance.now() / 1000; };   /* (~4 cm/s) */
     /* culverts where the water meets a dam: the end of a concrete pipe lying out of the bank, half under water (a wall set
        into this gentle slope stood free of the ground behind it) */

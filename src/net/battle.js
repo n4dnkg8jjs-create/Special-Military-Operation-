@@ -62,6 +62,7 @@ export function hostBattle(game, peer) {
   });
   const sr = C.spawnRubble.bind(C); C.spawnRubble = (x, z, s) => { st(['rb', r2(x), r2(z), s]); return sr(x, z, s); };
   const ac = C.addCrater.bind(C); C.addCrater = (x, z, s, cell) => { st(['cr', r2(x), r2(z), s]); return ac(x, z, s, cell); };
+  if (C.collapseBridge) { const cb = C.collapseBridge.bind(C); C.collapseBridge = i => { st(['br', i]); return cb(i); }; }   /* (bridges v1) */
   if (C.damageFortAt) { const df = C.damageFortAt.bind(C); C.damageFortAt = (x, z, p, r) => { const n = df(x, z, p, r); if (n) st(['ft', r2(x), r2(z), p, r]); return n; }; }
   // trees pushed over by a vehicle (world/treeDamage.js crush, from vehicle.update: the joiner runs no vehicle physics).
   // Shelled trees need nothing: they follow from the replayed explosions. The crush's dust / leaves come from the
@@ -236,6 +237,7 @@ function applyEv(g, e) {
       else if (e[0] === 'bg') { const b = g.city.buildings[e[1]], p = b?.panels[e[2]]; if (p) b.setGone(p); }
       else if (e[0] === 'rb') g.city.spawnRubble(e[1], e[2], e[3]);
       else if (e[0] === 'cr') g.city.addCrater(e[1], e[2], e[3]);
+      else if (e[0] === 'br') g.city.bridges?.collapse(e[1], null);   /* (the host's fx / sfx of it come as their own events) */
       else if (e[0] === 'ft') g.city.damageFortAt?.(e[1], e[2], e[3], e[4]);
       else if (e[0] === 'ck') { const it = g.city.crushables?.[e[1]]; if (it && !it.crushed) { it.crushed = true; g.city.setCrushMatrix(it, new THREE.Matrix4().fromArray(e[2])); } }
       else if (e[0] === 'tc') { const T = g.treeDamage; if (T && T.st?.[e[1]] !== 2) T.snap(e[1], e[2], e[3], 0.5, 5); }

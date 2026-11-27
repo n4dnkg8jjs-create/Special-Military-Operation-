@@ -659,7 +659,8 @@ export class Combat {
     if (wet) g.fx.waterBurst(at, power); else g.fx.explosion(at, power, { dust: b ? [0.66, 0.63, 0.58] : [0.55, 0.49, 0.41] });
     g.sfx(power >= 2 ? 'explosion_medium' : power >= 0.7 ? 'explosion_small' : 'explosion_small', at, { gain: power >= 0.5 ? 1 : 0.6, power });   // (power: audio/sfx.js picks shell / mortar burst sets)
     const cd = g.camDist(at); g.cam.addShake(Math.max(0, power * 0.5 - cd / 200)); if (cd < 120) g.renderer.flash(0.04 * power);
-    if (onGround) g.city.addCrater(at.x, at.z, 1.2 + power * 1.3);
+    if (onGround && !g.city.bridges?.at(at.x, at.z)) g.city.addCrater(at.x, at.z, 1.2 + power * 1.3);
+    if (g.city.bridges) g.city.bridges.blast(at, power);   /* (bridges v1: shelling wears a span down - host side: the joiner replays the collapse) */
     if (b) this.damageBuilding(b, at, power * 55);
     // casualties. Inside `radius`: the blast core (overpressure + dense fragments, kills/wounds by distance). Beyond
     // it, out to fragR: the fragment zone - each man has a falling chance of being struck by a splinter, mostly

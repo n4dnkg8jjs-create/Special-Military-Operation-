@@ -137,6 +137,13 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   boot collar pushed out round it, upper boot stretched up inside the cuff; soldier_atlas materials are DoubleSide (soldierDamage.js)
   so a look up under a hem finds cloth, not air. NOTE: riders are not animated in the DEPLOY phase, so they stay on LOD1 there -
   judge close-ups after game.startBattle().
+- Session 6 (on main): blood v5 (crimson pools; the grade keeps deep reds out of its desaturation / warm veil - renderer.js `red`),
+  interiors v2 (city.js darkMat: room boxes drawn BackSide = rooms seen through windows, window-lit, dim), water v2 (real.js river
+  shader: ragged waterline, foam, depth colour; city.waterY(); combat.explode in water = fx.waterBurst, no crater; fx.impact on water
+  = fx.splash; waders splash), bridges v1 (src/world/bridges.js: every road crossing of a generated river = channel + concrete beam
+  bridge; hp from blasts, collapse(): halves hinge into the channel, road surface cut by a shader discard, nav.veh 2, units on it
+  go down; net event 'br'; groundHeight returns the deck top on a standing bridge), BTR-82A v19 (pods run back into a full-width
+  rear box). Floating chimneys: not found in any house state in tools/dev/houses.html - waiting on a photo / spot from the owner.
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,
