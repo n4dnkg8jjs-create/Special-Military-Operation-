@@ -38,9 +38,11 @@ const WarGradeShader = {
       vec3 c = clamp(texture2D(tDiffuse, vUv).rgb, 0.0, 1.0);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // desaturate (highlights bleach harder), but keep the warm earth / olive hue family in the mids
-      c = mix(vec3(l), c, mix(sat, satHi, smoothstep(0.45, 0.9, l)));
+      // (blood v5: deep, pure reds - blood - keep their saturation and skip the cool shadow tint: graded they read brown)
+      float red = smoothstep(0.55, 0.8, (c.r - max(c.g, c.b)) / max(c.r, 1e-4)) * smoothstep(0.0015, 0.006, c.r);   /* (relative: wet blood is very dark) */
+      c = mix(vec3(l), c, mix(mix(sat, satHi, smoothstep(0.45, 0.9, l)), 1.05, red));
       // split tone
-      float sh = 1.0 - smoothstep(0.0, 0.42, l), hi = smoothstep(0.5, 0.95, l);
+      float sh = (1.0 - smoothstep(0.0, 0.42, l)) * (1.0 - red), hi = smoothstep(0.5, 0.95, l);
       c *= mix(vec3(1.0), shadowTint, sh * 0.85);
       c *= mix(vec3(1.0), highTint, hi * 0.7);
       // crushed blacks + filmic S-curve around mid grey
@@ -49,7 +51,7 @@ const WarGradeShader = {
       vec3 s = c * c * (3.0 - 2.0 * c);
       c = mix(c, s, contrast);
       // airborne dust: a faint warm veil, strongest in the upper (sky / far) part of the frame
-      c = mix(c, veil, veilAmt * (0.55 + 0.45 * smoothstep(0.25, 0.85, vUv.y)));
+      c = mix(c, veil, veilAmt * (0.55 + 0.45 * smoothstep(0.25, 0.85, vUv.y)) * (1.0 - 0.85 * red));   /* (the warm veil turned dark reds brown) */
       // vignette (oval, soft)
       vec2 d = (vUv - 0.5) * vec2(1.0, 0.82); c *= 1.0 - vig * smoothstep(0.08, 0.62, dot(d, d) * 2.2);
       // muzzle / blast flash

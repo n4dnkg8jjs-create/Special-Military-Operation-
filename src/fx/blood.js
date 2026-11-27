@@ -9,7 +9,7 @@ import * as THREE from 'three';
 // drawn with a polygon offset and no depth write so it neither flickers against the ground nor hides anything; marks darken
 // from wet red-brown to dry brown over a few minutes.
 const MAX = 420, SCAN = 0.2;
-const WET = new THREE.Color(0x440604), DRY = new THREE.Color(0x1d0605);   /* (v4: darker again - owner: 'better and darker'; v3: lit like the ground, the unlit v2 red glowed in shade) */
+const WET = new THREE.Color(0x9a0024), DRY = new THREE.Color(0x660018);   /* (v5: saturated crimson - the v4 0x440604 read brown under the warm grade, owner: 'looks brown'; v3: lit like the ground) */
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3();
 
 function blobTexture() {
@@ -26,9 +26,9 @@ function blobTexture() {
   for (let i = 0; i < N * N; i++) {
     const al = D[i * 4 + 3] / 255; if (!al) continue;
     const thick = Math.min(1, al * 1.15), rim = Math.max(0, 1 - Math.abs(al - 0.42) / 0.14), n = R();
-    let v = 0.62 + 0.55 * (1 - thick) - 0.18 * rim + (n - 0.5) * 0.12; if (n > 0.985) v *= 0.45;
-    v = Math.max(0.25, Math.min(1, v)); D[i * 4] = 255 * v; D[i * 4 + 1] = 255 * v * (0.82 + 0.18 * thick); D[i * 4 + 2] = 255 * v * (0.82 + 0.18 * thick);
-    D[i * 4 + 3] = Math.min(255, D[i * 4 + 3] * 1.12);
+    let v = 0.82 + 0.3 * (1 - thick) - 0.16 * rim + (n - 0.5) * 0.1; if (n > 0.985) v *= 0.45;
+    v = Math.max(0.25, Math.min(1, v)); D[i * 4] = 255 * v; D[i * 4 + 1] = 255 * v * 0.3; D[i * 4 + 2] = 255 * v * 0.36;
+    { const q = Math.min(1, Math.max(0, (al - 0.04) / 0.36)); D[i * 4 + 3] = 255 * q * q * (3 - 2 * q); }   /* (v5: opaque core, soft rim only - a half-transparent pool over yellow grass read brown) */
   }
   x.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -37,7 +37,7 @@ function blobTexture() {
 export class BloodDecals {
   constructor(scene) {
     const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ map: blobTexture(), color: 0xffffff, roughness: 0.7, metalness: 0, transparent: true, opacity: 0.94, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const mat = new THREE.MeshLambertMaterial({ map: blobTexture(), color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const m = this.mesh = new THREE.InstancedMesh(g, mat, MAX); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; m.name = 'blood_decals';
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < MAX; i++) m.setColorAt(i, WET);
@@ -61,13 +61,13 @@ export class BloodDecals {
   }
   write(k) {
     this.mesh.setMatrixAt(k.i, _m.compose(_p.set(k.x, k.y, k.z), _q.setFromAxisAngle(_up, k.yaw), _s.set(k.w, 1, k.l)));
-    this.mesh.setColorAt(k.i, _c.copy(WET).lerp(DRY, Math.min(1, k.age / 420)));
+    this.mesh.setColorAt(k.i, _c.copy(WET).lerp(DRY, Math.min(1, k.age / 900)));
     this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
   update(dt, game) {
     this.acc += dt; if (this.acc < SCAN) return; const step = this.acc; this.acc = 0;
     // growing pools, drying
-    for (const k of this.marks) { if (!k) continue; k.age += step; if (k.rate > 0 && k.w < k.w1) { k.w = Math.min(k.w1, k.w + k.rate * step); k.l = Math.min(k.l1, k.l + k.rate * step * (k.l1 / k.w1)); this.write(k); } else if (k.age < 425 && (k.age % 20) < step) this.write(k); }
+    for (const k of this.marks) { if (!k) continue; k.age += step; if (k.rate > 0 && k.w < k.w1) { k.w = Math.min(k.w1, k.w + k.rate * step); k.l = Math.min(k.l1, k.l + k.rate * step * (k.l1 / k.w1)); this.write(k); } else if (k.age < 905 && (k.age % 20) < step) this.write(k); }
     const cam = game.cam?.focus;
     for (const sq of game.squads || []) for (const s of sq.soldiers) {
       const st = s.state; if (st !== 'critical' && st !== 'stable' && st !== 'dead') { if (s._bl) s._bl = null; continue; }

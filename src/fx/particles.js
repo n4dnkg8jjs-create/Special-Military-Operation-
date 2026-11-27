@@ -254,8 +254,8 @@ export class FX {
   }
   blood(pos, dir) { // v4: a short dark mist and a few droplets thrown away from the shooter (dir), falling
     const R = Math.random, ux = dir?.x || 0, uz = dir?.z || 0;
-    this.smoke.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: ux * 0.8, vy: 0.2, vz: uz * 0.8, life: 0.35, size0: 0.08, size1: 0.32, r: 0.16, g: 0.03, b: 0.025, a0: 0.5, a1: 0, drag: 4 });
-    for (let i = 0; i < 5; i++) this.smoke.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: ux * (1.5 + R() * 2.5) + (R() - .5) * 1.2, vy: 0.5 + R() * 1.5, vz: uz * (1.5 + R() * 2.5) + (R() - .5) * 1.2, life: 0.3 + R() * 0.25, size0: 0.025, size1: 0.02, r: 0.12, g: 0.015, b: 0.012, a0: 0.9, a1: 0.6, drag: 0.6, grav: 9.8 });
+    this.smoke.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: ux * 0.8, vy: 0.2, vz: uz * 0.8, life: 0.35, size0: 0.08, size1: 0.32, r: 0.30, g: 0.015, b: 0.02, a0: 0.55, a1: 0, drag: 4 });
+    for (let i = 0; i < 5; i++) this.smoke.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: ux * (1.5 + R() * 2.5) + (R() - .5) * 1.2, vy: 0.5 + R() * 1.5, vz: uz * (1.5 + R() * 2.5) + (R() - .5) * 1.2, life: 0.3 + R() * 0.25, size0: 0.025, size1: 0.02, r: 0.24, g: 0.008, b: 0.012, a0: 0.9, a1: 0.6, drag: 0.6, grav: 9.8 });
   }
   // HE burst. What a shell / mortar bomb / shaped charge looks like on the ground (2022-24 footage): a flash of a few hundredths
   // of a second, at once swallowed by a black-brown cloud of detonation products and soil; earth thrown up in separate jets
