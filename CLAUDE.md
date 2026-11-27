@@ -163,6 +163,9 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   re-plan is kept only if it passes rotation / hull / ground / knee checks. Run it ONCE after any rebuild of the mount clips
   (not idempotent), then mount_check.py. Previews without Blender: `npm i` (three) + link playwright into node_modules, then
   tools/blender/soldiers/pvgame.mjs "page:/tools/blender/soldiers/preview_vehicle.html?clip=...&veh=...&vp=...&vyaw=...&ts=...".
+- Mount v7 (Nov 2026 s6): deck climbs play on a time warp (soldier.js mountWarp(): phases from the Hips track - wind-up 2.1x, climb
+  1.35x, on-deck turn / sit 2.0x, ~4.2 s); the next man on a shared entry starts once the one ahead is on_deck / inside; Bradley ramp
+  men file in 1.4 m apart. `node tools/dev/mounttime.mjs city` = per-man start / aboard times (dismount, remount).
 - The on-deck turn-and-sit still has a wide squat on some hulls (feet shuffle there, so most of it is left as authored).
 - Scripted UA-city mount test is flaky (one BTR-80 squad sometimes never starts climbing) — cause not found; look at
   squad.js mount entry/arrival logic if the owner reports men not boarding.

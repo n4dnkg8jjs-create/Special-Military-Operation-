@@ -33,6 +33,33 @@ export function prepareSoldierAssets(assets) {
 export function clipDuration(name, def) { return SHARED?.clips[name]?.duration || def; }
 export function hasClip(name) { return !!SHARED?.clips[name]; }
 export function clipEvents(name) { return SHARED_EVENTS[name] || {}; }
+// mount v7: a deck climb is played on a time warp instead of one flat rate. The authored clips crouch almost still for ~1.3 s,
+// climb in ~2 s and then spend ~3.5 s kneeling / standing / turning / sitting on the deck at a hip speed of 0.1-0.3 m/s - at one
+// rate that read as quick, then crawling (owner: 'gets too slow'). Phases come from the clip's Hips track: the wind-up and the
+// on-deck part are played brisker, the climb itself with weight; rates blend over 0.3 s so the change never shows.
+const MOUNT_WARP = {};
+export function mountWarp(name) {
+  if (name in MOUNT_WARP) return MOUNT_WARP[name];
+  const clip = SHARED?.clips[name], tr = clip?.tracks.find(t => /(^|\.|\/)Hips\.position$/.test(t.name) || t.name === 'Hips.position');
+  if (!tr) return MOUNT_WARP[name] = null;
+  const D = clip.duration, N = Math.max(2, Math.round(D * 30)), dt = D / N, y = [], v = [];
+  const at = t => { const T = tr.times, V = tr.values; let i = 0; while (i < T.length - 1 && T[i + 1] < t) i++; const j = Math.min(i + 1, T.length - 1), k = T[j] > T[i] ? THREE.MathUtils.clamp((t - T[i]) / (T[j] - T[i]), 0, 1) : 0; return [0, 1, 2].map(c => V[i * 3 + c] + (V[j * 3 + c] - V[i * 3 + c]) * k); };
+  let p = at(0);
+  for (let i = 0; i <= N; i++) { const q = at(i * dt); y.push(q[1]); v.push(i ? Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / dt : 0); p = q; }
+  const yRest = y[Math.round(0.6 / dt)] ?? y[0];
+  let c0 = y.findIndex((h, i) => i * dt > 0.4 && h > yRest + 0.04); if (c0 < 0) return MOUNT_WARP[name] = null;
+  c0 = Math.max(0, c0 * dt - 0.2);   // (the push-off starts a little before the hips rise)
+  let iPk = Math.round(c0 / dt); for (let i = iPk; i <= N && i * dt < c0 + 2.5; i++) if (v[i] > v[iPk]) iPk = i;
+  let c1 = v.findIndex((s, i) => i > iPk && s < 0.35); c1 = c1 < 0 ? c0 + 2 : c1 * dt + 0.15;
+  const R0 = 2.1, R1 = 1.35, R2 = 2.0, B = 0.3, sm = x => { x = THREE.MathUtils.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const rate = t => R0 + (R1 - R0) * sm((t - c0 + B / 2) / B) + (R2 - R1) * sm((t - c1 + B / 2) / B);
+  const ct = [0], gt = [0];
+  for (let i = 1; i <= N; i++) { const t = i * dt; ct.push(t); gt.push(gt[i - 1] + dt / rate(t - dt / 2)); }
+  const dur = gt[N];
+  // clip time at a game time since the climb began
+  const clipAt = g => { if (g <= 0) return 0; if (g >= dur) return D; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (gt[m] <= g) lo = m; else hi = m; } return ct[lo] + (ct[hi] - ct[lo]) * (g - gt[lo]) / (gt[hi] - gt[lo]); };
+  return MOUNT_WARP[name] = { name, dur, clipAt, c0, c1 };
+}
 
 function pick(arr, r) { return arr[Math.floor(r * arr.length) % arr.length]; }
 // v8: empty magazines let go in emergency reloads: they fall (~0.3 s, ticked by the man who dropped them) onto the ground and lie
@@ -414,7 +441,7 @@ export class Soldier {
       else { clip = this.dmWait != null ? 'ride_sit_edge' : this.target ? 'ride_aim' : (this.seatType === 'deck' ? 'ride_sit_deck' : 'ride_sit_edge'); alt = ['ride_sit_edge', 'crouch_idle']; }   // about to jump: the jump clip's frame 0
     }
     else if (this.hatchT > 0) { clip = this.hatchClip || 'hatch_exit'; alt = ['hatch_exit', 'dismount_jump', 'crouch_idle']; if (this.weaponObj) this.weaponObj.visible = this.hatchT < 0.5; }
-    else if (this.jumpT > 0) { clip = this.jumpClip || 'dismount_jump'; alt = ['dismount_jump', 'crouch_idle']; ts = this.jumpTs || 1; }
+    else if (this.jumpT > 0) { clip = this.jumpClip || 'dismount_jump'; alt = ['dismount_jump', 'crouch_idle']; ts = this.mountW?.name === clip ? 0 : this.jumpTs || 1; }   /* (mount v7: a warped climb sets its time below) */
     else if (this.launcherT > 0) {
       const k = this.stance === 'stand' ? '' : '_kneel', aim = 'aim_launcher' + k;
       if (this.launchFired) { clip = 'fire_launcher' + k; alt = ['fire_launcher', aim]; }
@@ -477,6 +504,7 @@ export class Soldier {
       if (this.state === 'dead') ts = this.deathTs || 1;
       this.play(clip, fade, ts, alt);
       if (fromMount && this.curName === clip && this.cur) this.cur.time = 0;
+      if (this.jumpT > 0 && this.mountW && this.mountW.name === clip && this.curName === clip && this.cur) this.cur.time = this.mountW.clipAt((this.jumpTot - this.jumpT) * (this.mountJit || 1));
       if (/^mount_deck/.test(this.curName || '') && this.wSock === 'back' && this.weaponObj && !this.dropped && !this.launcherObj && this.cur && this.cur.time >= (SHARED_EVENTS[this.curName]?.unsling ?? 1e9)) this.weaponTo('R');   // unslung on the deck
       if (this.netClip && this.state !== 'dead' && this.cur && this.netClipT != null && Math.abs(this.cur.time - this.netClipT) > 0.35) this.cur.time = this.netClipT;   // (not the death clip: a medic / casualty killed in a medevac clip stayed on its frame 0, standing)
       // animation LOD: update distant soldiers less often

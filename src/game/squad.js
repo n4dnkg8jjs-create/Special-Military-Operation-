@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Soldier, clipDuration, hasClip, clipEvents } from './soldier.js';
+import { Soldier, clipDuration, hasClip, clipEvents, mountWarp } from './soldier.js';
 import { TrenchMixin, trenchMen } from './trench.js';
 import { SQUAD_ROLES, ASSAULT_ROLES, CREW_ROLES, ATGM_ROLES, FPV_ROLES, TUNING, WEAPONS } from '../config.js';
 import { AtgmTeam, FpvTeam } from './support.js';
@@ -542,7 +542,7 @@ export class Squad {
         const d = Math.min(E.len, t * 0.95), x = E.x + E.fx * d, z = E.z + E.fz * d, along = (x - E.bx) * E.fx + (z - E.bz) * E.fz;
         s.pos.set(x + M.x * k0, Math.max(E.y, 0.62 * THREE.MathUtils.clamp(along / 1.9, 0, 1)), z + M.z * k0); s.heading = E.h;
       } else {
-        const F = E.fix, k1 = F ? smooth01((t * (s.jumpTs || 1) - F.t0) / Math.max(0.1, F.t1 - F.t0)) : 0;   /* (fix window in clip time: the clip plays at s.jumpTs) */
+        const F = E.fix, ct = s.mountW ? s.mountW.clipAt(t * (s.mountJit || 1)) : t * (s.jumpTs || 1), k1 = F ? smooth01((ct - F.t0) / Math.max(0.1, F.t1 - F.t0)) : 0;   /* (fix window in clip time: the clip plays at s.jumpTs, or on the mount v7 warp) */
         s.pos.set(E.x + M.x * k0 + (F ? F.x * k1 : 0), E.y + M.y * k0 + (F ? F.y * k1 : 0), E.z + M.z * k0 + (F ? F.z * k1 : 0)); s.heading = E.h;
       }
       if (s.jumpT <= 0) this.boardOne(s, v);
@@ -560,7 +560,9 @@ export class Squad {
     // (the entry is often in a cell the parked hull blocks: the route ends short of it - the rest is slid while the clip starts)
     if (d < 0.3 || (d < 3 && !walking)) {
       // one at a time per entry (BTR: two seats share a wheel; doors)
-      if (this.soldiers.some(o => o !== s && o.mounting && o.mountE && Math.hypot(o.mountE.x - E.x, o.mountE.z - E.z) < 0.6)) { if (late) this.boardOne(s, v); return false; }
+      // (mount v7: the next man starts once the one ahead is up on the deck / through the door, not when he has sat down)
+      const ahead = o => { if (o.mountE.kind === 'ramp') return (g.time - o.mountT0) * 0.95 < 1.4; /* (up the Bradley ramp in file, 1.4 m apart) */ if (!(o.cur && o.curName === o.jumpClip)) return true; const ev = clipEvents(o.jumpClip), up = ev.on_deck ?? ev.inside; return up == null || o.cur.time < up; };
+      if (this.soldiers.some(o => o !== s && o.mounting && o.mountE && Math.hypot(o.mountE.x - E.x, o.mountE.z - E.z) < 0.6 && ahead(o))) { if (late) this.boardOne(s, v); return false; }
       this.mountStart(s, v, E); return false;
     }
     if (late && (near || d < 3)) { this.boardOne(s, v); return false; }
@@ -574,16 +576,19 @@ export class Squad {
     s.mountFix = { x: s.pos.x - E.x, y: s.pos.y - E.y, z: s.pos.z - E.z, T: Math.max(0.3, Math.hypot(s.pos.x - E.x, s.pos.z - E.z) / 1.4) };   // (the rest of the way to the entry: slid at a walk while the clip starts)
     // mount v6: the deck climbs are authored at 7-8 s, a careful man in full kit; under fire they dragged (owner: 'overly slow') -
     // played at ~1.6x (4.5-5 s, each man still at his own pace), the door / stern entries at 1.25x
-    const rate = E.kind === 'ramp' ? 1 : (/^mount_deck/.test(E.clip || '') ? 1.6 : 1.25) * (0.94 + Math.random() * 0.12);
-    s.jumpClip = E.clip; s.jumpTs = rate; s.jumpT = E.dur / rate; s.jumpFix = null; s.heading = E.h;
+    // mount v7: the deck climbs on a time warp (soldier.js mountWarp: brisk wind-up, weighty climb, brisk on-deck turn and sit; ~3.9 s)
+    const jit = 0.94 + Math.random() * 0.12, W = /^mount_deck/.test(E.clip || '') ? mountWarp(E.clip) : null;
+    const rate = E.kind === 'ramp' ? 1 : (W ? 1 : /^mount_deck/.test(E.clip || '') ? 1.6 : 1.25) * jit;
+    s.mountW = W; s.mountJit = jit;
+    s.jumpClip = E.clip; s.jumpTs = rate; s.jumpT = W ? W.dur / jit : E.dur / rate; s.jumpTot = s.jumpT; s.jumpFix = null; s.heading = E.h;
     if (E.kind === 'rear' || E.kind === 'ramp') v.doorT = Math.max(v.doorT || 0, g.time + E.dur + 1.5);
-    if (s.mixer && E.kind !== 'ramp') { s.play(E.clip, 0, rate, ['crouch_idle']); }
+    if (s.mixer && E.kind !== 'ramp') { s.play(E.clip, 0, W ? 0 : rate, ['crouch_idle']); }
     s.sync();
   }
   // off the hull again (vehicle moved / knocked out, hit, order changed): back on the ground beside it, where he was
   mountAbort(s, v) {
     const g = this.game, onHull = s.mounting && s.mountE && g.time - s.mountT0 > 0.5;
-    s.mounting = false; s.jumpT = 0; s.jumpTs = 1; s.mountFix = null;
+    s.mounting = false; s.jumpT = 0; s.jumpTs = 1; s.mountFix = null; s.mountW = null;
     if (onHull && v) { const [fx, fz] = outsideHull(v, s.pos.x, s.pos.z, 0.4); s.pos.set(fx, g.city?.groundHeight ? g.city.groundHeight(fx, fz) : 0, fz); }
     if (s.mountE && v && !v.destroyed) s.mountE.stale = true;   // (re-planned when the vehicle has stopped)
   }
@@ -591,7 +596,7 @@ export class Squad {
   boardOne(s, v, instant = true) {
     const P = s.mountSeat || { inside: 'btr' };
     if (P.inside === 'ride') { s.inside = 'ride'; s.seat = { i: P.i }; s.seatType = v.seatType(P.i); } else s.inside = 'btr';
-    s.path = null; s.goal = null; s.target = null; s.mounting = false; s.mountFix = null; s.mountE = null; s.mountSeat = null; s.jumpT = 0; s.jumpTs = 1;
+    s.path = null; s.goal = null; s.target = null; s.mounting = false; s.mountFix = null; s.mountE = null; s.mountSeat = null; s.jumpT = 0; s.jumpTs = 1; s.mountW = null;
     if (s.dragging) this.releaseCare(s);
     if (instant) { const w = v.seatWorld(s.seat ? s.seat.i : 0); s.pos.copy(w.pos); s.heading = w.heading; }
   }
