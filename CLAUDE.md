@@ -166,6 +166,10 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
 - Mount v7 (Nov 2026 s6): deck climbs play on a time warp (soldier.js mountWarp(): phases from the Hips track - wind-up 2.1x, climb
   1.35x, on-deck turn / sit 2.0x, ~4.2 s); the next man on a shared entry starts once the one ahead is on_deck / inside; Bradley ramp
   men file in 1.4 m apart. `node tools/dev/mounttime.mjs city` = per-man start / aboard times (dismount, remount).
+- Mount v8 knees (s6): the mount_* clips swung knees out 60-104 deg from the pelvis front (thigh twist up to 217 deg) = 'legs twist'.
+  tools/blender/soldiers/mount_kneefix.py (run ONCE after mount_legfix.py; patches UpLeg tracks in the shipped GLB): hip + ankle kept,
+  knee swung about the hip->ankle line to <= 40 deg off a pole 18 deg outward of the pelvis front; mount_check 11/11 clean.
+  `node tools/dev/mountshot.mjs city <out> btr 12` (env YAW=1.45 = side view) = in-game frames of one man climbing.
 - The on-deck turn-and-sit still has a wide squat on some hulls (feet shuffle there, so most of it is left as authored).
 - Scripted UA-city mount test is flaky (one BTR-80 squad sometimes never starts climbing) — cause not found; look at
   squad.js mount entry/arrival logic if the owner reports men not boarding.
