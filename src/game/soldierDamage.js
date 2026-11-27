@@ -25,14 +25,14 @@ const SEG = {
 const UPPER = { foreL: 'armL', foreR: 'armR', shinL: 'thighL', shinR: 'thighR' };
 
 const GLSL_COMMON = /* glsl */`
-varying vec3 vDmgP; varying vec4 vDmgW; varying vec4 vDmgB; varying vec4 vDmgC; varying vec4 vDmgG; varying vec4 vDmgH;`;
+varying vec3 vDmgP; varying vec3 vDmgN; varying vec4 vDmgW; varying vec4 vDmgB; varying vec4 vDmgC; varying vec4 vDmgG; varying vec4 vDmgH;`;
 const GLSL_VERT = /* glsl */`
 #ifdef USE_SKINNING
 {
   int dsz = textureSize( boneTexture, 0 ).x;
   #define DMG_T(i) texelFetch( boneTexture, ivec2( ( DMG_BASE * 4 + (i) ) % dsz, ( DMG_BASE * 4 + (i) ) / dsz ), 0 )
   vec4 dw = vec4( 9.0 ), db = vec4( 9.0 ), dc = vec4( 0.0 );
-  vDmgP = position; vDmgG = DMG_T( 12 ); vDmgH = DMG_T( 13 );
+  vDmgP = position; vDmgN = normal; vDmgG = DMG_T( 12 ); vDmgH = DMG_T( 13 );
   int nw = int( vDmgH.x + 0.5 );
   for ( int k = 0; k < 4; k ++ ) {
     if ( k >= nw ) break;
@@ -45,7 +45,7 @@ const GLSL_VERT = /* glsl */`
   #undef DMG_T
 }
 #else
-vDmgP = position; vDmgW = vec4( 9.0 ); vDmgB = vec4( 9.0 ); vDmgC = vec4( 0.0 ); vDmgG = vec4( 0.0 ); vDmgH = vec4( 0.0 );
+vDmgP = position; vDmgN = normal; vDmgW = vec4( 9.0 ); vDmgB = vec4( 9.0 ); vDmgC = vec4( 0.0 ); vDmgG = vec4( 0.0 ); vDmgH = vec4( 0.0 );
 #endif`;
 const GLSL_FRAG_PARS = /* glsl */`
 float dmgH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
@@ -53,6 +53,34 @@ float dmgN( vec3 x ) {
   vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( mix( dmgH( i ), dmgH( i + vec3( 1, 0, 0 ) ), f.x ), mix( dmgH( i + vec3( 0, 1, 0 ) ), dmgH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
               mix( mix( dmgH( i + vec3( 0, 0, 1 ) ), dmgH( i + vec3( 1, 0, 1 ) ), f.x ), mix( dmgH( i + vec3( 0, 1, 1 ) ), dmgH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
+}
+// s6 cloth relief (bind space, metres): ripstop grid (~6 mm squares, raised reinforcement threads), a fine weave and the larger
+// soft crinkle of worn cloth; each band fades out once it is smaller than a pixel (no shimmer at RTS distances)
+float clothGrid( vec2 u ) { vec2 g = abs( fract( u / 0.0062 ) - 0.5 ); return smoothstep( 0.40, 0.48, max( g.x, g.y ) ); }
+float clothWeave( vec2 u ) { return 0.5 + 0.25 * sin( ( u.x + u.y ) * 2400.0 ) + 0.25 * sin( ( u.x - u.y ) * 2400.0 + 1.3 ); }
+float clothH( vec3 P, vec3 N, float px ) {
+  vec3 w = abs( N ); w = pow( w, vec3( 4.0 ) ); w /= ( w.x + w.y + w.z + 1e-4 );
+  float aG = 1.0 - smoothstep( 0.0012, 0.0030, px ), aW = 1.0 - smoothstep( 0.0005, 0.0012, px ), aC = 1.0 - smoothstep( 0.010, 0.025, px );
+  float g = aG > 0.0 ? clothGrid( P.zy ) * w.x + clothGrid( P.xz ) * w.y + clothGrid( P.xy ) * w.z : 0.0;
+  float v = aW > 0.0 ? clothWeave( P.zy ) * w.x + clothWeave( P.xz ) * w.y + clothWeave( P.xy ) * w.z : 0.5;
+  float c = dmgN( P * 16.0 ) * 0.45 + dmgN( P * 41.0 + 3.7 ) * 0.35 + dmgN( P * 97.0 + 8.1 ) * 0.2;
+  return g * 0.00011 * aG + ( v - 0.5 ) * 0.00006 * aW + c * 0.0016 * ( 1.0 - smoothstep( 0.02, 0.05, px ) );
+}
+vec3 clothPerturb( vec3 sp, vec3 sn, float h, float face ) {
+  vec3 sx = dFdx( sp ), sy = dFdy( sp ); vec2 dH = vec2( dFdx( h ), dFdy( h ) );
+  vec3 r1 = cross( sy, sn ), r2 = cross( sn, sx ); float det = dot( sx, r1 ) * face;
+  vec3 grad = sign( det ) * ( dH.x * r1 + dH.y * r2 );
+  return normalize( abs( det ) * sn - grad );
+}`;
+// injected after <normal_fragment_maps>: the cloth relief bends the shading normal (cloth only: roughness tells it from skin / metal)
+const GLSL_NRM = /* glsl */`
+{
+  float clothM = smoothstep( 0.68, 0.8, roughnessFactor ) * ( 1.0 - metalnessFactor ) * smoothstep( 0.24, 0.30, vDmgP.y );   // (not the boots: leather)
+  if ( clothM > 0.01 ) {
+    float px = length( fwidth( vDmgP ) );
+    float h = clothH( vDmgP, normalize( vDmgN ), px ) * clothM;
+    normal = clothPerturb( - vViewPosition, normal, h * 1.6, faceDirection );
+  }
 }`;
 // injected after <metalnessmap_fragment>: roughnessFactor is known there and tells cloth (rough, ~0.9) from skin / plastic / metal
 // (the atlas packs them all in one texture)
@@ -64,6 +92,20 @@ const GLSL_FRAG = /* glsl */`
   float lum = dot( col, vec3( 0.3, 0.55, 0.15 ) );
   col = mix( col, vec3( lum ) * vec3( 1.06, 1.03, 0.94 ) + 0.012, vDmgH.y * cloth );
   col *= 1.0 + vDmgH.z * cloth * vec3( 0.05, 0.0, -0.05 );
+  // s6 cloth look (always on): uneven dye / sun fading over a hand's width, fibre mottling close up, and field dirt worked into the
+  // cloth low on the legs, on the knees and seat - lighter dusty brown, more on a worn man (vDmgH.y); the dirt makes it rougher
+  {
+    vec3 P0 = vDmgP; float px0 = length( fwidth( P0 ) );
+    float mott = dmgN( P0 * 9.0 + 2.0 ) * 0.6 + dmgN( P0 * 31.0 ) * 0.4;
+    col *= 1.0 + ( mott - 0.5 ) * 0.14 * cloth;
+    float fib = dmgN( P0 * 240.0 + 9.1 );
+    col *= 1.0 + ( fib - 0.5 ) * 0.10 * cloth * smoothstep( 0.24, 0.30, P0.y ) * ( 1.0 - smoothstep( 0.002, 0.006, px0 ) );
+    float low0 = clamp( ( 0.42 - P0.y ) / 0.32, 0.0, 1.0 ), knee = exp( - pow( ( P0.y - 0.50 ) / 0.08, 2.0 ) ) * smoothstep( -0.02, 0.05, P0.z );
+    float seat = exp( - pow( ( P0.y - 0.90 ) / 0.10, 2.0 ) ) * smoothstep( 0.0, -0.08, P0.z );
+    float dirt0 = clamp( low0 * 0.7 + knee * 0.55 + seat * 0.35, 0.0, 1.0 ) * smoothstep( 0.3, 0.7, dmgN( P0 * 13.0 + 5.0 ) * 0.7 + dmgN( P0 * 47.0 ) * 0.3 ) * ( 0.45 + 0.55 * vDmgH.y ) * cloth;
+    col = mix( col, col * vec3( 0.80, 0.74, 0.63 ) + vec3( 0.040, 0.034, 0.024 ), dirt0 * 0.65 );
+    roughnessFactor = mix( roughnessFactor, 1.0, dirt0 * 0.5 );
+  }
   float dmgWet = 0.0, dmgDry = 0.0;
   if ( vDmgG.x + vDmgG.y + vDmgG.z + vDmgG.w + vDmgC.x + vDmgC.y + vDmgC.z + vDmgC.w > 0.0 ) {
     vec3 P = vDmgP;
@@ -128,9 +170,10 @@ function patchMaterial(mat, base) {
     prev?.call(mat, sh, r);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>' + GLSL_COMMON).replace('#include <skinning_vertex>', '#include <skinning_vertex>' + GLSL_VERT);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + GLSL_COMMON + GLSL_FRAG_PARS)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + GLSL_FRAG);
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>' + GLSL_FRAG)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + GLSL_NRM);
   };
-  mat.customProgramCacheKey = () => 'soldier_dmg' + base + (prev ? '|' + prevKey() : '');
+  mat.customProgramCacheKey = () => 'soldier_dmg2' + base + (prev ? '|' + prevKey() : '');
   mat.needsUpdate = true;
 }
 
