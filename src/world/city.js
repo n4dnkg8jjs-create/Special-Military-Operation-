@@ -712,13 +712,43 @@ export class City {
     const slabMat = new THREE.MeshStandardMaterial({ color: 0x8a857c, roughness: 0.95 });
     const wp = document.createElement('canvas'); wp.width = 64; wp.height = 64; { const x = wp.getContext('2d'); x.fillStyle = '#5a5246'; x.fillRect(0, 0, 64, 64); for (let i = 0; i < 64; i += 8) { x.fillStyle = i % 16 ? 'rgba(0,0,0,.08)' : 'rgba(255,255,255,.05)'; x.fillRect(i, 0, 4, 64); } const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.25)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
     const wpt = new THREE.CanvasTexture(wp); wpt.colorSpace = THREE.SRGBColorSpace;
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x8a8279, map: wpt, roughness: 1, envMapIntensity: 0.3 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: wpt, roughness: 1, envMapIntensity: 0.3, side: THREE.BackSide });
+    // interiors v2 (owner: 'some buildings just have black for the windows'): the room box is drawn from INSIDE (back faces), so a
+    // look through a window finds a room in perspective - floor boards, a light ceiling, papered walls (tint per flat), a door in
+    // the far wall, skirting - lit by the windows (brightest by the facades, a soft fall-off to the middle; not by the sun, which
+    // the facade shadows), instead of the box's dark outer face. Burnt flats keep their instance colour (charred).
+    darkMat.customProgramCacheKey = () => 'room_interior_v2';
+    darkMat.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoomL; varying float vRoomId;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoomL = position; vRoomId = float(gl_InstanceID);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vRoomL; varying float vRoomId;
+        float rH(float n) { return fract(sin(n * 12.9898) * 43758.5453); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec3 a = abs(vRoomL), L = vRoomL; float r1 = rH(vRoomId), r2 = rH(vRoomId + 7.1), r3 = rH(vRoomId + 3.7);
+          vec3 paper = mix(vec3(0.62, 0.56, 0.46), mix(vec3(0.52, 0.58, 0.52), vec3(0.64, 0.5, 0.42), r2), r1 * 0.8);
+          vec3 col;
+          if (a.y > 0.495) {
+            if (L.y < 0.0) { float pl = fract(L.x * 9.0 + floor(L.z * 3.0) * 0.37); col = mix(vec3(0.36, 0.25, 0.16), vec3(0.44, 0.31, 0.2), step(0.06, pl) * (0.7 + 0.3 * rH(floor(L.x * 9.0) + vRoomId))); if (r3 > 0.6) col = mix(col, vec3(0.34, 0.12, 0.1), step(abs(L.x), 0.28) * step(abs(L.z), 0.3) * 0.85); }
+            else col = vec3(0.55, 0.54, 0.52);
+          } else {
+            col = paper * (0.93 + 0.07 * step(0.5, fract((a.z > 0.495 ? L.x : L.z) * 14.0)));
+            float sk = 1.0 - step(-0.44, L.y); col = mix(col, vec3(0.3, 0.24, 0.18), sk);
+            if (a.z > 0.495 && r2 > 0.35) { float dx = abs(L.x - (r3 - 0.5) * 0.5); col = mix(col, vec3(0.3, 0.22, 0.15), step(dx, 0.11) * step(L.y, 0.3)); }
+            if (a.x > 0.495 && r1 > 0.5) col = mix(col, vec3(0.28, 0.22, 0.17), step(abs(L.z - (r2 - 0.5) * 0.4), 0.16) * step(L.y, 0.05) * step(-0.44, L.y));
+          }
+          float lit = mix(0.22, 0.62, smoothstep(0.05, 0.5, a.z)) * (0.8 + 0.2 * smoothstep(-0.5, 0.4, L.y));
+          diffuseColor.rgb = col * lit * vec3(0.95, 0.92, 0.88);   /* (dim, dusty: abandoned flats in a battle, not lit rooms) */
+        }`)
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.12;');
+    };
     const box = new THREE.BoxGeometry(1, 1, 1);
     const slab = new THREE.InstancedMesh(box, slabMat, cnt), dark = new THREE.InstancedMesh(box, darkMat, cnt);
     const counters = { slab: 0, dark: 0, roofs: [] };
     const zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
     for (const b of this.buildings) { b.buildInterior(slab, dark, counters); b.onRoomOpen = i => { dark.setMatrixAt(i, zeroM); dark.instanceMatrix.needsUpdate = true; }; }
-    slab.count = counters.slab; dark.count = counters.dark; this.slabMesh = slab; this.darkMesh = dark; slab.castShadow = slab.receiveShadow = true; dark.receiveShadow = true;
+    slab.count = counters.slab; dark.count = counters.dark; this.slabMesh = slab; this.darkMesh = dark; slab.castShadow = slab.receiveShadow = true; dark.receiveShadow = false;   /* (interiors v2: lit by the windows, not darkened by the facade's shadow) */
     this.scene.add(slab, dark);
     // roofs v2: the flat roofs were clean dark slabs with crisp edges (they read as new). Rolled bitumen felt as it lies on these
     // blocks: lapped strips, patched repairs, pale dust and gravel in the low spots, stains - one world-scale texture (9 m tile,
