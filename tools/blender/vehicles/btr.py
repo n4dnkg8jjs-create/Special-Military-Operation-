@@ -750,12 +750,12 @@ LH_X = (-0.38, -0.68)                       # left housing: inner / outer x (out
 LH_K = 1.10                                 # left housing front edge: z = -LH_K * (y - LH_Y0)
 LH_Y0 = 0.0
 LH_TOP = (-0.60, -0.74, 0.665)              # top front y, top rear y, top z
-LH_REAR = -0.80                             # rear face bottom y
+LH_REAR = -0.98                             # rear face bottom y (models_v19: run back to the rear box - owner: 'the side pods should connect to the turret at the very back')
 RB_X = (0.36, 0.62)                         # right box (PKTM + sight box) x range
-RB_Y = (-0.85, -0.245)                      # its y range (back, front face)
+RB_Y = (-1.0, -0.245)                       # its y range (back, front face; models_v19: back to the rear box)
 RB_Z = (0.235, 0.59)                        # its bottom / top
 RX_Y, RX_Z = (-0.74, -1.06), 0.665          # rear box: front / back y, top z (L11: -0.76 .. -1.05, top 0.67-0.69)
-RX_X = (-0.30, 0.32)
+RX_X = (-0.42, 0.40)                        # models_v19: full width, into both side pods (was -0.30 .. 0.32: open slots at the back)
 RX_BOT = (0.33, 0.20)                       # rear box bottom z at its front / back (hangs lower at the back)
 PK_X = 0.49                                 # PKTM axis x (in the right box)
 
