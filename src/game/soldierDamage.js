@@ -164,6 +164,9 @@ const GLSL_FRAG = /* glsl */`
 
 function patchMaterial(mat, base) {
   if (PATCH.has(mat)) return; PATCH.add(mat);
+  // kit v4: the uniform / boots are open shells (trouser legs flare over the boot tops, boot collars): drawn from both sides, so a
+  // look up under a hem or into a collar finds cloth / leather instead of nothing (owner: 'a gap of air between boots and pants')
+  if (/^soldier_atlas/.test(mat.name || '')) mat.side = THREE.DoubleSide;
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey?.bind(mat);
   mat.defines = { ...(mat.defines || {}), SOLDIER_DMG: '', DMG_BASE: base };
   mat.onBeforeCompile = (sh, r) => {

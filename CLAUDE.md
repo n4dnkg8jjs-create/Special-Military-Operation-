@@ -133,6 +133,10 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   throw_grenade_window, death_blast / _run) and deep hip flexion (no leg helpers). A new twist reference + unwrap was tried and is
   NOT better (see git log of this session); the fix is re-posing those clips' arms (elbow swivel) one by one with previews.
   (3) Headless battles run in slow motion: step the sim with game.update(0.05) in page.evaluate (see medevac test pattern).
+- Kit v4 (s6): tools/blender/soldiers/hem_fix.py (run ONCE on the git originals; UA + RU GLBs) - trouser cloth tucked inside the
+  boot collar pushed out round it, upper boot stretched up inside the cuff; soldier_atlas materials are DoubleSide (soldierDamage.js)
+  so a look up under a hem finds cloth, not air. NOTE: riders are not animated in the DEPLOY phase, so they stay on LOD1 there -
+  judge close-ups after game.startBattle().
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,
