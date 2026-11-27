@@ -247,10 +247,28 @@ export class FX {
     this.glow.spawn({ x: a.x, y: a.y, z: a.z, vx: d.x * speed, vy: d.y * speed, vz: d.z * speed, life: Math.max(0.02, L / speed), size0: 0.07, size1: 0.07, stretch: 6, r: color[0], g: color[1], b: color[2], a0: 5, a1: 4, drag: 0, frame: 0 });
   }
   impact(pos, kind = 'dirt', n = 1) {
+    if (kind === 'dirt' && this.waterY) { const wy = this.waterY(pos.x, pos.z); if (wy != null && pos.y < wy + 0.6) { pos.y = wy; return this.splash(pos, n); } }   /* (water v2) */
     if (kind !== 'metal') for (let i = 0; i < 2 + n * 2; i++) this.smoke.spawn({ x: pos.x, y: pos.y + 0.05, z: pos.z, vx: (Math.random() - .5) * 2, vy: 3 + Math.random() * 4, vz: (Math.random() - .5) * 2, life: 0.6 + Math.random() * 0.5, size0: 0.08, size1: 0.45 * n, r: 0.42, g: 0.37, b: 0.3, a0: 0.55, a1: 0, drag: 2, grav: 6 });
     const c = kind === 'concrete' ? [0.72, 0.7, 0.66] : kind === 'metal' ? [0.6, 0.58, 0.55] : [0.5, 0.44, 0.36];
     this.smoke.spawn({ x: pos.x, y: pos.y + 0.1, z: pos.z, vx: (Math.random() - .5), vy: 1.2 + Math.random(), vz: (Math.random() - .5), life: 0.9 + Math.random() * 0.6, size0: 0.15, size1: 0.9 * n, r: c[0], g: c[1], b: c[2], a0: 0.45, a1: 0, drag: 2.2, wind: this.wind });
     if (kind === 'metal' || Math.random() < 0.3) for (let i = 0; i < 3; i++) this.glow.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: (Math.random() - .5) * 8, vy: Math.random() * 5, vz: (Math.random() - .5) * 8, life: 0.15 + Math.random() * 0.2, size0: 0.03, size1: 0.02, stretch: 0.25, r: 1, g: 0.7, b: 0.3, a0: 3, a1: 0, grav: 9.8, drag: 0.5 });
+  }
+  // water v2: a round striking water - a thin white spout and droplets, a ring of spray on the surface
+  splash(pos, n = 1) {
+    const R = Math.random;
+    this.smoke.spawn({ x: pos.x, y: pos.y, z: pos.z, vx: 0, vy: 2.2 + R() * 1.5 * n, vz: 0, life: 0.45, size0: 0.06, size1: 0.18 * n, stretch: 2.5, r: 0.82, g: 0.86, b: 0.88, a0: 0.75, a1: 0, grav: 9.8, drag: 0.6 });
+    for (let i = 0; i < 4 + 3 * n; i++) { const a = R() * 6.283, sp = 0.8 + R() * 1.4; this.smoke.spawn({ x: pos.x, y: pos.y + 0.02, z: pos.z, vx: Math.cos(a) * sp, vy: 1 + R() * 2.2 * n, vz: Math.sin(a) * sp, life: 0.4 + R() * 0.3, size0: 0.03, size1: 0.05, r: 0.8, g: 0.84, b: 0.86, a0: 0.85, a1: 0.3, grav: 9.8, drag: 0.3 }); }
+    this.smoke.spawn({ x: pos.x, y: pos.y + 0.03, z: pos.z, life: 0.8, size0: 0.1, size1: 0.6 * n, r: 0.7, g: 0.74, b: 0.74, a0: 0.35, a1: 0, drag: 3 });
+  }
+  // a shell / mortar bomb / rocket bursting in water: no earth - a white column of water thrown up and falling back, a dome of
+  // spray at its foot, mist drifting off, a little dark smoke from the charge
+  waterBurst(pos, power = 1) {
+    const p = power, R = Math.random, k = this.q === 'low' ? 0.6 : 1, N = n => Math.max(1, Math.round(n * k * Math.min(2, 0.5 + 0.5 * p)));
+    this.fire.spawn({ x: pos.x, y: pos.y + 0.4, z: pos.z, life: 0.05, size0: 1.2 * p, size1: 2.4 * p, r: 1, g: 0.9, b: 0.75, a0: 0.9, a1: 0 });
+    for (let i = 0; i < N(14); i++) { const a = R() * 6.283, r = R() * 0.6 * p, up = (6 + R() * 9) * Math.sqrt(p); this.smoke.spawn({ x: pos.x + Math.cos(a) * r, y: pos.y, z: pos.z + Math.sin(a) * r, vx: Math.cos(a) * (0.4 + R()) * p, vy: up, vz: Math.sin(a) * (0.4 + R()) * p, life: 1.4 + R() * 0.8, size0: 0.4 * p, size1: (1.1 + R() * 0.8) * p, stretch: 1.6, r: 0.86, g: 0.9, b: 0.92, a0: 0.8, a1: 0, grav: 9.8, drag: 0.35 }); }
+    for (let i = 0; i < N(18); i++) { const a = R() * 6.283, sp = (2 + R() * 4) * Math.sqrt(p); this.smoke.spawn({ x: pos.x, y: pos.y + 0.1, z: pos.z, vx: Math.cos(a) * sp, vy: 2 + R() * 4, vz: Math.sin(a) * sp, life: 0.9 + R() * 0.6, size0: 0.15, size1: 0.35 * p, r: 0.84, g: 0.88, b: 0.9, a0: 0.75, a1: 0, grav: 9.8, drag: 0.8 }); }
+    for (let i = 0; i < N(8); i++) { const a = i / 8 * 6.283; this.smoke.spawn({ x: pos.x + Math.cos(a) * 0.5 * p, y: pos.y + 0.2, z: pos.z + Math.sin(a) * 0.5 * p, vx: Math.cos(a) * 2.5 * p, vy: 0.3, vz: Math.sin(a) * 2.5 * p, life: 2.5 + R(), size0: 0.8 * p, size1: 3.2 * p, r: 0.72, g: 0.76, b: 0.77, a0: 0.4, a1: 0, drag: 1.6, wind: this.wind }); }
+    for (let i = 0; i < N(3); i++) this.smoke.spawn({ x: pos.x, y: pos.y + 1 + R() * 2 * p, z: pos.z, vy: 1.2, life: 3 + R() * 2, size0: 1 * p, size1: 4 * p, r: 0.3, g: 0.29, b: 0.27, a0: 0.3, a1: 0, drag: 1.2, wind: this.wind });
   }
   blood(pos, dir) { // v4: a short dark mist and a few droplets thrown away from the shooter (dir), falling
     const R = Math.random, ux = dir?.x || 0, uz = dir?.z || 0;

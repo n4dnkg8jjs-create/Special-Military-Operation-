@@ -649,12 +649,14 @@ export class Combat {
   explode(at, power, owner, dmgRange, radius) {
     if (globalThis.__hitlog) console.warn(`EXPL ${at.x.toFixed(0)},${at.z.toFixed(0)} p=${power} by ${owner?.name} t=${this.g.time.toFixed(1)}`);
     const g = this.g;
-    at.y = Math.max(0.1, at.y);
-    const b = g.city.buildingAt(at.x, at.z, 1.2);
+    const wy = g.city.waterY?.(at.x, at.z), wet = wy != null && at.y < wy + 2.0;   /* (water v2: a burst in the river) */
+    at.y = wet ? wy + 0.05 : Math.max(0.1, at.y);
+    if (wet) radius *= 0.6;   /* (the water takes most of the fragments) */
+    const b = wet ? null : g.city.buildingAt(at.x, at.z, 1.2);
     const hs = !b && g.houses ? g.houses.at(at.x, at.z, 0.4) : null;   // a burst in / on a private house
     if (g.houses && power >= 1) for (const h of g.houses.near(at.x, at.z, 40)) h.shelledT = g.time;   // (the garrison's cellar AI)
-    const onGround = at.y < 0.6 && !b && !hs;
-    g.fx.explosion(at, power, { dust: b ? [0.66, 0.63, 0.58] : [0.55, 0.49, 0.41] });
+    const onGround = at.y < 0.6 && !b && !hs && !wet;
+    if (wet) g.fx.waterBurst(at, power); else g.fx.explosion(at, power, { dust: b ? [0.66, 0.63, 0.58] : [0.55, 0.49, 0.41] });
     g.sfx(power >= 2 ? 'explosion_medium' : power >= 0.7 ? 'explosion_small' : 'explosion_small', at, { gain: power >= 0.5 ? 1 : 0.6, power });   // (power: audio/sfx.js picks shell / mortar burst sets)
     const cd = g.camDist(at); g.cam.addShake(Math.max(0, power * 0.5 - cd / 200)); if (cd < 120) g.renderer.flash(0.04 * power);
     if (onGround) g.city.addCrater(at.x, at.z, 1.2 + power * 1.3);

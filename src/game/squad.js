@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+const _wv = new THREE.Vector3();
 import { Soldier, clipDuration, hasClip, clipEvents, mountWarp } from './soldier.js';
 import { TrenchMixin, trenchMen } from './trench.js';
 import { SQUAD_ROLES, ASSAULT_ROLES, CREW_ROLES, ATGM_ROLES, FPV_ROLES, TUNING, WEAPONS } from '../config.js';
@@ -1354,6 +1355,8 @@ export class Squad {
         else if (moved >= 0.6) s.stuckN = 0; }
     } else { s.wdT = 0; s.wdP = null; }
     // footsteps (close to camera only)
+    { const wy = s.vel.lengthSq() > 0.05 && g.camDist(s.pos) < 90 ? g.city.waterY?.(s.pos.x, s.pos.z) : null;   /* (water v2: a wading man throws a little water at every stride) */
+      if (wy != null && s.pos.y < wy) { s.wadeT = (s.wadeT || 0) + dt * s.vel.length(); if (s.wadeT > 0.7) { s.wadeT = 0; g.fx.splash(_wv.set(s.pos.x + (Math.random() - 0.5) * 0.3, wy, s.pos.z + (Math.random() - 0.5) * 0.3), 0.45); } } }
     if (s.vel.lengthSq() > 1 && g.camDist(s.pos) < 35) { s.stepT = (s.stepT || 0) + dt * s.vel.length(); if (s.stepT > 1.6) { s.stepT = 0; g.sfx(Math.random() < .6 ? 'footstep_rubble' : 'footstep_gravel', s.pos, { gain: 0.5 }); } }
     this.groundY(s, dt, moving);
   }

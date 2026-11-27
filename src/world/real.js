@@ -968,6 +968,8 @@ const Real = {
   // Where a road crosses, the hollow stops short on both sides and the road runs over on the solid ground between - an
   // earth dam with a culvert through it, the usual crossing of these rivers. Vehicles cross nowhere else (nav.veh = 2 on
   // the water); men wade, slowly.
+  // water v2: the surface height at (x, z) or null (shells / bullets / waders: combat.js, particles.js)
+  waterY(x, z) { if (!this.water) return null; const k = this.nav.idx(x, z); return k >= 0 && this.water[k] ? -RIVER.water : null; },
   riverReal(l, soft, N, half) {
     const T = this.terrain, W = RIVER, P = densify(l.pts, 3), runs = T.runs(P, W.gap).filter(r => r.length > 3);
     T.balka(P, { top: W.top, bot: W.bot, depth: W.depth, gap: W.gap });
@@ -986,7 +988,7 @@ const Real = {
       }
       for (const [ax, az] of run) for (let z = Math.floor(az - W.half); z <= az + W.half; z++) for (let x = Math.floor(ax - W.half); x <= ax + W.half; x++) {
         if (Math.hypot(x + 0.5 - ax, z + 0.5 - az) > W.half) continue;
-        const k = this.nav.idx(x + 0.5, z + 0.5); if (k >= 0) { this.nav.veh[k] = 2; if (this.nav.cost[k] < 7) this.nav.cost[k] = 7; }
+        const k = this.nav.idx(x + 0.5, z + 0.5); if (k >= 0) { this.nav.veh[k] = 2; if (this.nav.cost[k] < 7) this.nav.cost[k] = 7; (this.water ||= new Uint8Array(this.nav.n * this.nav.n))[k] = 1; }
       }
       for (const [end, nb] of [[run[0], run[1]], [run[run.length - 1], run[run.length - 2]]]) if (Math.abs(end[0]) < half - 40 && Math.abs(end[1]) < half - 40) head.push([e(end, nb, 11.5), Math.atan2(end[0] - nb[0], end[1] - nb[1])]);
       for (let i = 0; i < run.length - 1; i++) { const [ax, az] = run[i], [bx, bz] = run[i + 1]; for (let z = Math.floor(Math.min(az, bz) - 24); z <= Math.max(az, bz) + 24; z++) for (let x = Math.floor(Math.min(ax, bx) - 24); x <= Math.max(ax, bx) + 24; x++) { const d = segD(x + 0.5, z + 0.5, ax, az, bx, bz), ii = x + half, jj = z + half; if (d < 24 && ii >= 0 && jj >= 0 && ii < N && jj < N) soft[jj * N + ii] = Math.max(soft[jj * N + ii], Math.round(255 * Math.min(1, (24 - d) / 5))); } }
@@ -997,12 +999,37 @@ const Real = {
     /* still, silty steppe water: dark olive-brown, fine wavelets drifting slowly downstream, the sky on it only at a low angle
        (Schlick), thinning to nothing over the shallows */
     const rip = rippleTex(), sky = new THREE.Color(0x7d858a);
-    const wm = new THREE.MeshStandardMaterial({ color: 0x262c22, roughness: 0.3, metalness: 0, normalMap: rip, normalScale: new THREE.Vector2(0.05, 0.05), transparent: true, opacity: 0.94, depthWrite: false, vertexColors: true });
-    wm.onBeforeCompile = sh => { sh.uniforms.uSky = { value: sky }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSky;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.directSpecular *= 0.3;   /* (the sun on it: a glitter path, not a sheet of foil) */').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float wc = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); float wf = 0.02 + 0.98 * pow(1.0 - wc, 5.0); totalEmissiveRadiance += uSky * wf * 0.8; }'); };
-    wm.customProgramCacheKey = () => 'river_water_v3';
+    const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, envMapIntensity: 0.18, normalMap: rip, normalScale: new THREE.Vector2(0.09, 0.09), transparent: true, opacity: 1, depthWrite: false, vertexColors: true });
+    /* water v2 (owner: 'water looks bad'): a ragged waterline (the sheet's edge wanders in and out by up to ~3 m instead of a ruled
+       line), a foam / scum line and wet sheen along it, colour by depth (silty brown over the shallows, dark green-olive in the
+       channel), two ripple layers drifting at different rates and angles (no visible tiling), Schlick sky as before */
+    const uT = { value: 0 }, SH = W.sheet;
+    wm.onBeforeCompile = sh => {
+      sh.uniforms.uSky = { value: sky }; sh.uniforms.uT = uT;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvWUv = uv * 7.0;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        uniform vec3 uSky; uniform float uT; varying vec2 vWUv;
+        float wH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float wN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wH(i), wH(i + vec2(1, 0)), f.x), mix(wH(i + vec2(0, 1)), wH(i + vec2(1, 1)), f.x), f.y); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        float wAcross = abs(vWUv.x), wN1 = wN(vWUv * vec2(0.18, 0.09)) * 0.65 + wN(vWUv * vec2(0.6, 0.35)) * 0.35;
+        float wEdge = ${SH.toFixed(1)} - 1.2 - wN1 * 3.4, wIn = wEdge - wAcross;
+        float wDeep = smoothstep(1.0, 8.5, wIn);
+        diffuseColor.rgb = mix(vec3(0.17, 0.15, 0.10), vec3(0.045, 0.058, 0.04), wDeep);
+        float wFoam = (1.0 - smoothstep(0.0, 0.7, wIn)) * smoothstep(-0.25, 0.1, wIn) * (0.55 + 0.45 * wN(vWUv * 3.0 + uT * 0.05));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.44, 0.38), wFoam * 0.55);
+        diffuseColor.a *= smoothstep(-0.15, 0.6, wIn) * mix(0.72, 0.96, wDeep);`)
+        .replace('#include <normal_fragment_maps>', `#ifdef USE_NORMALMAP_TANGENTSPACE
+        { vec3 n1 = texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0, n2 = texture2D(normalMap, vNormalMapUv * 2.37 + vec2(uT * 0.011, -uT * 0.017)).xyz * 2.0 - 1.0;
+          vec3 mapN = normalize(vec3((n1.xy + n2.xy * 0.7) * normalScale, 1.0)); normal = normalize(tbn * mapN); }
+        #endif`)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.directSpecular *= 0.35;   /* (the sun on it: a glitter path, not a sheet of foil) */')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float wc = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); float wf = 0.02 + 0.98 * pow(1.0 - wc, 5.0); totalEmissiveRadiance += uSky * wf * 0.28 * (0.5 + 0.5 * wDeep); }');
+    };
+    wm.customProgramCacheKey = () => 'river_water_v4';
     const water = new THREE.Mesh(g, wm);
     water.name = 'river_water'; water.renderOrder = 1; water.receiveShadow = true; this.scene.add(water);
-    water.onBeforeRender = () => { rip.offset.y = (performance.now() * 0.000006) % 1; };   /* (~4 cm/s) */
+    water.onBeforeRender = () => { rip.offset.y = (performance.now() * 0.000006) % 1; uT.value = performance.now() / 1000; };   /* (~4 cm/s) */
     /* culverts where the water meets a dam: the end of a concrete pipe lying out of the bank, half under water (a wall set
        into this gentle slope stood free of the ground behind it) */
     if (head.length) {

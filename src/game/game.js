@@ -80,6 +80,7 @@ export class Game {
     this.houses = buildHouses(this);   // private houses: garrisonable, with a cellar (world/houses.js)
     progress(0.92, 'Deploying forces');
     this.fx = new FX(this.scene, this.renderer.sunDir, this.opts.quality);
+    this.fx.waterY = (x, z) => this.city?.waterY?.(x, z) ?? null;   /* (water v2: splashes, not dirt) */
     this.blood = this.noRender ? null : new BloodDecals(this.scene);   // pools under the bleeding, smears where casualties are dragged (fx/blood.js)
     this.treeDamage = setupTreeDamage(this);   // shelled trees lose leaves, splinter, snap (world/treeDamage.js; driven by fx.explosion)
     this.combat = new Combat(this); this.cqb = new CQB(this);   // building clearing (game/cqb.js)
