@@ -96,8 +96,8 @@ const GLSL_FRAG = /* glsl */`
       float d = vDmgW[ k ] + ( nn - 0.5 ) * 0.55;
       float bl = amt * ( 1.0 - smoothstep( 0.62, 1.0, d ) );
       float wetc = amt * ( 1.0 - smoothstep( 0.2, 0.7, d ) );
-      col = mix( col, col * vec3( 0.40, 0.13, 0.10 ) + vec3( 0.030, 0.003, 0.002 ), bl );
-      col = mix( col, vec3( 0.045, 0.004, 0.003 ), wetc * 0.75 );
+      col = mix( col, col * vec3( 0.30, 0.09, 0.07 ) + vec3( 0.022, 0.002, 0.001 ), bl );
+      col = mix( col, vec3( 0.032, 0.003, 0.002 ), wetc * 0.85 );
       dmgWet = max( dmgWet, max( bl * 0.55, wetc ) );
       // torn cloth at the wound (open wounds only)
       float hole = amt * ( 1.0 - step( 0.2 + 0.06 * amt, vDmgW[ k ] + ( n2 - 0.5 ) * 0.3 ) );

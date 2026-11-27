@@ -421,7 +421,11 @@ export class Combat {
     if (blast || W.type === 'blast') t.lastHit = { region: 'blast', from: fromPos };
     t.hp -= dmg;
     const sq = t.squad;
-    if (g.camDist(t.pos) < 120) g.fx.blood(this.targetPoint(t, C));
+    if (g.camDist(t.pos) < 120) {
+      const P = this.targetPoint(t, C), dx = fromPos ? t.pos.x - fromPos.x : 0, dz = fromPos ? t.pos.z - fromPos.z : 0, L = Math.hypot(dx, dz) || 1;
+      const plate = t.lastHit?.region === 'plate' || t.lastHit?.region === 'helmet' || t.lastHit?.region === 'blast';
+      if (!plate) { g.fx.blood(P, { x: dx / L, z: dz / L }); if (fromPos && !t.inside && Math.random() < 0.7) g.blood?.spatter(t.pos.x, t.pos.y, t.pos.z, dx, dz); }
+    }
     if (t.hp <= 0) {
       // survivability: most non-head hits leave a man badly wounded (savable by a medic/evac) rather than dead
       const WT = TUNING.wound || {};

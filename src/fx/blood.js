@@ -9,7 +9,7 @@ import * as THREE from 'three';
 // drawn with a polygon offset and no depth write so it neither flickers against the ground nor hides anything; marks darken
 // from wet red-brown to dry brown over a few minutes.
 const MAX = 420, SCAN = 0.2;
-const WET = new THREE.Color(0x560806), DRY = new THREE.Color(0x2b0907);   /* (v3: darker, and lit like the ground it lies on - the unlit v2 red glowed in shade and at dusk) */
+const WET = new THREE.Color(0x440604), DRY = new THREE.Color(0x1d0605);   /* (v4: darker again - owner: 'better and darker'; v3: lit like the ground, the unlit v2 red glowed in shade) */
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3();
 
 function blobTexture() {
@@ -20,13 +20,24 @@ function blobTexture() {
   lobe(64, 64, 34, 1);
   for (let i = 0; i < 9; i++) { const an = R() * 6.283, d = 14 + R() * 22; lobe(64 + Math.cos(an) * d, 64 + Math.sin(an) * d, 9 + R() * 15, 0.95); }
   for (let i = 0; i < 6; i++) { const an = R() * 6.283, d = 38 + R() * 14; lobe(64 + Math.cos(an) * d, 64 + Math.sin(an) * d, 3 + R() * 5, 0.8); }
+  // v4: colour inside the mask - a pool is near black where it is thick and redder only where it runs thin at the rim; a darker
+  // meniscus just inside the edge, and clotted specks
+  const img = x.getImageData(0, 0, N, N), D = img.data;
+  for (let i = 0; i < N * N; i++) {
+    const al = D[i * 4 + 3] / 255; if (!al) continue;
+    const thick = Math.min(1, al * 1.15), rim = Math.max(0, 1 - Math.abs(al - 0.42) / 0.14), n = R();
+    let v = 0.62 + 0.55 * (1 - thick) - 0.18 * rim + (n - 0.5) * 0.12; if (n > 0.985) v *= 0.45;
+    v = Math.max(0.25, Math.min(1, v)); D[i * 4] = 255 * v; D[i * 4 + 1] = 255 * v * (0.82 + 0.18 * thick); D[i * 4 + 2] = 255 * v * (0.82 + 0.18 * thick);
+    D[i * 4 + 3] = Math.min(255, D[i * 4 + 3] * 1.12);
+  }
+  x.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
 export class BloodDecals {
   constructor(scene) {
     const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshLambertMaterial({ map: blobTexture(), color: 0xffffff, transparent: true, opacity: 0.86, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    const mat = new THREE.MeshStandardMaterial({ map: blobTexture(), color: 0xffffff, roughness: 0.7, metalness: 0, transparent: true, opacity: 0.94, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const m = this.mesh = new THREE.InstancedMesh(g, mat, MAX); m.count = 0; m.frustumCulled = false; m.renderOrder = 2; m.name = 'blood_decals';
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < MAX; i++) m.setColorAt(i, WET);
@@ -38,6 +49,15 @@ export class BloodDecals {
     const i = this.next; this.next = (this.next + 1) % MAX; if (this.mesh.count < MAX) this.mesh.count++;
     const k = this.marks[i] = { i, x, y, z, yaw, w, l, w1, l1, rate, age: 0 };
     this.write(k); return k;
+  }
+  // v4: a few drops thrown on the ground beside a man as a round hits him, away from the shooter (dx, dz: shot direction)
+  spatter(x, y, z, dx, dz) {
+    const L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, n = 2 + (Math.random() * 4 | 0);
+    for (let i = 0; i < n; i++) {
+      const d = 0.25 + Math.random() * 0.9, side = (Math.random() - 0.5) * 0.7 * d, r = 0.012 + Math.random() * 0.03 * (1.2 - d / 1.2);
+      const px = x + ux * d + uz * side, pz = z + uz * d - ux * side;
+      this.add(px, y + 0.012, pz, Math.atan2(ux, uz), r, r * (1 + d * 1.4));   // (stretched along the throw)
+    }
   }
   write(k) {
     this.mesh.setMatrixAt(k.i, _m.compose(_p.set(k.x, k.y, k.z), _q.setFromAxisAngle(_up, k.yaw), _s.set(k.w, 1, k.l)));
