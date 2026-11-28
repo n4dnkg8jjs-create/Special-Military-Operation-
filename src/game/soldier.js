@@ -438,7 +438,7 @@ export class Soldier {
       else clip = 'wounded_ground';
     } else if (this.inside === 'ride') {
       if (this.deckWalk) { clip = 'crouch_walk'; ts = THREE.MathUtils.clamp(sp / (CLIP_SPEED.crouch_walk || 1), 0.5, 1.8); alt = ['walk_rifle']; }   // crossing the deck to jump off the other side
-      else { clip = this.dmWait != null ? 'ride_sit_edge' : this.target ? 'ride_aim' : (this.seatType === 'deck' ? 'ride_sit_deck' : 'ride_sit_edge'); alt = ['ride_sit_edge', 'crouch_idle']; }   // about to jump: the jump clip's frame 0
+      else { clip = this.dmWait != null ? 'ride_sit_edge' : this.target ? 'ride_aim' : (this.seatType === 'deck' ? 'ride_sit_deck' : 'ride_sit_edge'); alt = ['ride_sit_edge', 'crouch_idle'];  ts = this.dmWait != null ? 1 : 0.2 + 0.8 * THREE.MathUtils.clamp(sp / 5, 0, 1); }   /* (riders: the clips' baked jostle follows the hull's speed - parked, only a slow breath / glance; owner: they jostled before it moved) */   // about to jump: the jump clip's frame 0
     }
     else if (this.hatchT > 0) { clip = this.hatchClip || 'hatch_exit'; alt = ['hatch_exit', 'dismount_jump', 'crouch_idle']; if (this.weaponObj) this.weaponObj.visible = this.hatchT < 0.5; }
     else if (this.jumpT > 0) { clip = this.jumpClip || 'dismount_jump'; alt = ['dismount_jump', 'crouch_idle']; ts = this.mountW?.name === clip ? 0 : this.jumpTs || 1; }   /* (mount v7: a warped climb sets its time below) */
