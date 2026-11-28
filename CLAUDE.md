@@ -151,6 +151,12 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   (tools/blender/soldiers/armfix_glb.py: armfix re-solve on shipped clips with wider hand caps - applied to dismount_door, hatch_exit,
   hatch_exit_tank, hatch_exit_btr; NOT to atgm_* (hands hold the launcher: needs 60 deg hand moves) / medevac / deaths / grenade
   window - those need re-posing by hand). check_anims.py needs the build cache (.cache/weapons_info.json): use arms_check.py.
+- Session 6c: bridges v3 (pier pads go with the pier; only fire missions / strikes (combat.barrage) damage a bridge), riders' ride
+  clip rate scales with vehicle speed (no jostle while parked), objective rings draped over ground / road height (polygon offset
+  -8, renderOrder 5: roads no longer flicker over them), no `hang` slabs at bomb-crater rims (nothing above held them), ruins v4
+  (tools/blender/env/pile_panel_fix.py, run ONCE: collapse_pile_small's window panel leant on the slab stack, was floating).
+  Floating rural chimneys: NOT reproduced on farmland / Robotyne / generated maps, near or with far LODs forced (the generated
+  `rural` map has no houses) - needs the owner's photo / spot. Soldier kit (goggles / vest / boots) waits on reference photos.
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,
