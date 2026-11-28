@@ -9,7 +9,7 @@ import * as THREE from 'three';
 // drawn with a polygon offset and no depth write so it neither flickers against the ground nor hides anything; marks darken
 // from wet red-brown to dry brown over a few minutes.
 const MAX = 420, SCAN = 0.2;
-const WET = new THREE.Color(0x9a0024), DRY = new THREE.Color(0x660018);   /* (v5: saturated crimson - the v4 0x440604 read brown under the warm grade, owner: 'looks brown'; v3: lit like the ground) */
+const WET = new THREE.Color(0x4e0009), DRY = new THREE.Color(0x2a0006);   /* (v5: saturated crimson - the v4 0x440604 read brown under the warm grade, owner: 'looks brown'; v3: lit like the ground) */
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _up = new THREE.Vector3(0, 1, 0), _v = new THREE.Vector3();
 
 function blobTexture() {
