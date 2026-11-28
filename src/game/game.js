@@ -405,13 +405,13 @@ export class Game {
         const at = new THREE.Vector3(s.x, 0.1, s.z);
         // rounds landing on a building hit the roof/top floor
         const b = this.city.buildingAt(s.x, s.z, 0); if (b) at.y = b.floors * this.assets.kit.H - 0.5;
-        this.combat.blastSide = s.side;
+        this.combat.blastSide = s.side; this.combat.barrage = true;
         if (s.caliber === 'spg') {   // 152 / 155 mm HE-Frag: ~6-7 kg of explosive, lethal radius well beyond a mortar's
           this.combat.explode(at, s.power || 2.7, s.owner || null, [170, 420], 15);
           if (!b) for (let k = 0; k < 2; k++) this.fx.vehicleDust(at, 16);
           for (const v of this.vehicles) if (!v.destroyed && v.pos.distanceTo(at) < 7) { v.hp -= (7 - v.pos.distanceTo(at)) * (v.kind === 'tank' ? 25 : 70); if (v.hp <= 0) v.knockOut(false); else if (v.pos.distanceTo(at) < 3 && Math.random() < 0.5) { v.immob.track = true; v.immobile = true; } }
         } else this.combat.explode(at, s.caliber === 'arty' ? 2.2 : 1.3, null, s.caliber === 'arty' ? [120, 320] : [80, 220], s.caliber === 'arty' ? 11 : 8);
-        this.combat.blastSide = null;
+        this.combat.blastSide = null; this.combat.barrage = false;
       }
     }
   }

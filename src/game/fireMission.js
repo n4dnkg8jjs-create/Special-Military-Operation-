@@ -144,9 +144,9 @@ class FireMissions {
   impact(r) {
     const g = this.g, B = r.m.B, at = new THREE.Vector3(r.x, 0.1, r.z);
     const b = g.city.buildingAt(r.x, r.z, 0); if (b) at.y = b.floors * g.assets.kit.H - 0.5;   // on a block: the roof / top floor
-    g.combat.blastSide = r.side;
+    g.combat.blastSide = r.side; g.combat.barrage = true;
     g.combat.explode(at, B.power, null, B.dmg, B.radius);
-    g.combat.blastSide = null;
+    g.combat.blastSide = null; g.combat.barrage = false;
     // same 152/155 mm HE-Frag burst as the on-map Msta-S / Bohdana (game.js updateStrikes, caliber 'spg'): same
     // explosion, dust and lethal radius - it is the same shell, only fired by an off-map battery
     if (!b) for (let k = 0; k < 2; k++) g.fx.vehicleDust(at, 16);

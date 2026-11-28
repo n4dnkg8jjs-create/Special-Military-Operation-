@@ -85,7 +85,7 @@ export class Bridges {
       C.push(box(1.6, 0.9, Wd - 0.4, 0, bed + 0.3, 0));
       for (const z of [-Wd / 2 + 1.5, 0, Wd / 2 - 1.5]) PI.push(new THREE.CylinderGeometry(0.36, 0.4, colH, 16).translate(0, bed + 0.6 + colH / 2, z).toNonIndexed());
       PI.push(box(1.1, 0.55, Wd - 0.3, 0, bot - 0.62 - 0.275, 0).toNonIndexed());
-      for (const sd of [-1, 1]) for (const z of [-Wd / 2 + 0.9, -Wd / 6, Wd / 6, Wd / 2 - 0.9]) D.push(box(0.32, 0.06, 0.4, sd * 0.3, bot - 0.62 - 0.03, z));
+      const PD = []; for (const sd of [-1, 1]) for (const z of [-Wd / 2 + 0.9, -Wd / 6, Wd / 6, Wd / 2 - 0.9]) PD.push(box(0.32, 0.06, 0.4, sd * 0.3, bot - 0.62 - 0.03, z));   /* (pier bearings: go with the pier - they floated over the river after a collapse) */
       // abutments: bank seat + front wall into the bank, wing walls splayed back along the banks, bearings
       for (const sd of [-1, 1]) {
         const ax = sd * (half + 0.55);
@@ -107,7 +107,7 @@ export class Bridges {
       const fixed = new THREE.Mesh(mergeGeometries(C.map(q => q.index ? q.toNonIndexed() : q)), conc); fixed.castShadow = fixed.receiveShadow = true; g.add(fixed);
       const fs = new THREE.Mesh(mergeGeometries(S), steel); fs.castShadow = true; g.add(fs);
       const fd = new THREE.Mesh(mergeGeometries(D), dark); g.add(fd);
-      const pm = new THREE.Mesh(mergeGeometries(PI), conc); pm.castShadow = pm.receiveShadow = true; g.add(pm);
+      const pm = new THREE.Mesh(mergeGeometries(PI), conc); pm.castShadow = pm.receiveShadow = true; g.add(pm); pm.add(new THREE.Mesh(mergeGeometries(PD), dark));
       // what is left of the pier after a collapse: a column lying across the footing, half in the water (hidden till then)
       const fallen = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, colH, 16).rotateZ(Math.PI / 2 - 0.25).rotateY(0.5).translate(0.8, bed + 0.75, -0.6), conc); fallen.visible = false; fallen.castShadow = true; g.add(fallen);
       b.pier = fixed; b.pierMesh = pm; b.pierFallen = fallen; b.halves = [];
