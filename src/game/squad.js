@@ -89,7 +89,8 @@ export class Squad {
   placeAt(x, z, facing) {
     this.facing = facing;
     const slots = this.formationSlots(x, z, facing, 16);
-    this.soldiers.forEach((s, i) => { s.pos.set(slots[i][0], 0, slots[i][1]); s.heading = facing; s.sync(); });
+    const gh = this.game.city?.groundHeight;   /* (bug hunt: placed at y 0 they rose out of / sank into the ground over the first second) */
+    this.soldiers.forEach((s, i) => { s.pos.set(slots[i][0], gh ? gh(slots[i][0], slots[i][1]) : 0, slots[i][1]); s.heading = facing; s.sync(); });
   }
   // cover = { thr: [x, z] | null } (move orders): the men are given real cover positions near their slots against the known
   // enemy (else the order's facing) -- see coverAssign. Without it: the old per-slot snap (deployment, rout, dismount).

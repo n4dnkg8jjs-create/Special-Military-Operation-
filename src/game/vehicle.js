@@ -378,7 +378,17 @@ export class Vehicle {
     if (this.reverseT > 0) { this.reverseT -= dt; targetSpeed = def.speed * 0.25 * (this.revDrive ? 1 : -1); turn = -(this.revTurn || 1); if (this.reverseT <= 0 && this.goal) this.game.requestPath(this, this.pos.x, this.pos.z, this.goal[0], this.goal[1], this.kind === 'tank' ? 2.0 : 1.8, this.def.wheeled ? 'wheeled' : 'tracked'); }
     else if (this.path && !this.immobile && !this.spgHold) {
       this.wdT = (this.wdT || 0) + dt;
-      if (this.wdT > 3) { const moved = this.wdP ? Math.hypot(this.pos.x - this.wdP[0], this.pos.z - this.wdP[1]) : 9; this.wdP = [this.pos.x, this.pos.z]; this.wdT = 0; if (moved < 1.2) { this.reverseT = 1.6; this.revTurn = Math.sign(turn || 1); } }
+      if (this.wdT > 3) { const moved = this.wdP ? Math.hypot(this.pos.x - this.wdP[0], this.pos.z - this.wdP[1]) : 9; this.wdP = [this.pos.x, this.pos.z]; this.wdT = 0;
+        if (moved < 1.2) {
+          this.reverseT = 1.6; this.revTurn = Math.sign(turn || 1); this.stuckN = (this.stuckN || 0) + 1;
+          // (bug hunt: a BMP-3 in Avdiivka's rubble cycled back-up / re-plan on the same corner for minutes) - escalate: after three
+          // failed tries re-plan with more clearance past the waypoint it cannot reach; after six, set it down on the nearest open
+          // ground along the route and go on from there
+          const P = this.path, cl = (this.kind === 'tank' ? 2.0 : 1.8) + Math.min(1.2, 0.4 * (this.stuckN - 2));
+          if (this.stuckN >= 6 && P) { const w = P[Math.min(P.length - 1, this.pathI + 1)], [ex, ez] = this.game.nav.nearestFree(this.pos.x + (w[0] - this.pos.x) * 0.25, this.pos.z + (w[1] - this.pos.z) * 0.25, cl, 10); this.pos.x = ex; this.pos.z = ez; this.stuckN = 0; this.reverseT = 0; }
+          if (this.stuckN >= 3 && this.goal) { this.pathI = Math.min((P?.length || 1) - 1, this.pathI + 1); this.reverseT = 0.8; this.game.requestPath(this, this.pos.x, this.pos.z, this.goal[0], this.goal[1], cl, this.def.wheeled ? 'wheeled' : 'tracked'); }
+        } else if (moved > 3) this.stuckN = 0;
+      }
     } else { this.wdT = 0; this.wdP = null; }
     const acc = targetSpeed > this.speed ? def.accel : def.accel * 2;
     this.speed += THREE.MathUtils.clamp(targetSpeed - this.speed, -acc * dt, acc * dt);
