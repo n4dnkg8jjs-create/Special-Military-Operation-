@@ -596,8 +596,14 @@ export class Game {
   objectiveMarkers() {
     this.objMeshes = this.objectives.map(o => {
       const g = new THREE.Group();
-      const ring = new THREE.Mesh(new THREE.RingGeometry((o.r ?? TUNING.captureRadius) - 0.6, o.r ?? TUNING.captureRadius, 96), new THREE.MeshBasicMaterial({ color: 0x8fb069, transparent: true, opacity: 0.45, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; g.add(ring);
+      // (bug hunt: a flat ring at y 0.12 flickered under the roads - pulled forward by their polygon offset - and sank into raised
+      // ground: now draped over the ground / road height, with a stronger offset than the roads, drawn after them)
+      const rg = new THREE.RingGeometry((o.r ?? TUNING.captureRadius) - 0.6, o.r ?? TUNING.captureRadius, 96, 1); rg.rotateX(-Math.PI / 2);
+      const P = rg.attributes.position, gh = this.city.groundHeight;
+      for (let i = 0; i < P.count; i++) { const x = o.x + P.getX(i), z = o.z + P.getZ(i); P.setY(i, Math.max(gh ? gh(x, z) : 0, 0.06) + 0.1); }
+      P.needsUpdate = true;
+      const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x8fb069, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
+      ring.renderOrder = 5; g.add(ring);
       g.position.set(o.x, 0, o.z); this.scene.add(g); o.ring = ring; return g;
     });
   }

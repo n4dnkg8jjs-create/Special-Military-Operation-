@@ -351,7 +351,7 @@ export class Building {
       // the torn edges either side: blown out / holed a storey or two below the crater rim
       for (const col of [a - 1, c + 1]) if (col >= 0 && col < M) { const cut = this.cut[col === a - 1 ? a : c]; for (let f = Math.max(0, cut - 2); f < F; f++) for (const s of ['front', 'back']) wreck(P(s, col, f), f >= cut ? 3 : 2); }
       // floor slabs of the storey above torn off at the crater rim, hanging into the rooms (kit slab_hanging)
-      for (let col = a; col <= c; col++) if (r() < 0.55) { const f = this.cut[col] - 1, p = P(r() < 0.5 ? 'front' : 'back', col, f); if (p && f >= 2) (this.hang ||= new Set()).add(col + ':' + f + ':' + p.side); }
+      for (let col = a; col <= c; col++) if (r() < 0.55) { r(); r(); }   /* (bug hunt: the slab 'hanging from the floor above' had no floor above - every storey over the crater rim is gone - and floated in the open column; none now. The two draws keep the stream) */
     }
     for (const [a, c] of plan.roof || []) for (let col = a; col <= c; col++) {
       if (this.cut[col] < F) continue;
