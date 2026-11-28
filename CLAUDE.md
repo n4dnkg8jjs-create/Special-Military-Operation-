@@ -144,6 +144,13 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   bridge; hp from blasts, collapse(): halves hinge into the channel, road surface cut by a shader discard, nav.veh 2, units on it
   go down; net event 'br'; groundHeight returns the deck top on a standing bridge), BTR-82A v19 (pods run back into a full-width
   rear box). Floating chimneys: not found in any house state in tools/dev/houses.html - waiting on a photo / spot from the owner.
+- Session 6b: bridges v2 (railing terminals / anchor blocks, cornice, footways, pier on footing, wing walls, weathered materials),
+  blood v6 = dark crimson (NB: judge blood / ground colours in BATTLE - the deploy-zone overlay tints everything in deploy screenshots),
+  bug hunt v1 (tools/dev/bughunt.mjs <map> <s>: page errors, NaN / off-map / sunk / floating units, stuck men + vehicles; all 8 maps
+  clean after: vehicle stuck recovery escalates (vehicle.js stuckN), squads placed on ground height), anim v13
+  (tools/blender/soldiers/armfix_glb.py: armfix re-solve on shipped clips with wider hand caps - applied to dismount_door, hatch_exit,
+  hatch_exit_tank, hatch_exit_btr; NOT to atgm_* (hands hold the launcher: needs 60 deg hand moves) / medevac / deaths / grenade
+  window - those need re-posing by hand). check_anims.py needs the build cache (.cache/weapons_info.json): use arms_check.py.
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,
