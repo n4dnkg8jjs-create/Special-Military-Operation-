@@ -3416,7 +3416,7 @@
   "sources": [
    {
     "source": "Freesound (via FSD50K dataset)",
-    "title": "Räjähdys, käsikranaatti / Explosion, hand grenade, an echoing explosion, exterior",
+    "title": "R\u00e4j\u00e4hdys, k\u00e4sikranaatti / Explosion, hand grenade, an echoing explosion, exterior",
     "author": "YleArkisto",
     "url": "https://freesound.org/s/256300/",
     "license": "CC-BY 3.0",
@@ -3431,7 +3431,7 @@
   "sources": [
    {
     "source": "Freesound (via FSD50K dataset)",
-    "title": "Räjähdys maastossa / Explosion in the woods little further away, echoing",
+    "title": "R\u00e4j\u00e4hdys maastossa / Explosion in the woods little further away, echoing",
     "author": "YleArkisto",
     "url": "https://freesound.org/s/256296/",
     "license": "CC-BY 3.0",
@@ -4056,7 +4056,7 @@
     "license": "CC-BY-SA 3.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
     "file": "dropbomb-2seconds.mp3",
-    "notice": "Tião Ferreira 2017 - Natal/RN - Brazil. Make your name; Make a good game!"
+    "notice": "Ti\u00e3o Ferreira 2017 - Natal/RN - Brazil. Make your name; Make a good game!"
    }
   ],
   "dur": 2.578,
@@ -4073,7 +4073,7 @@
     "license": "CC-BY-SA 3.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
     "file": "dropbomb-3seconds.mp3",
-    "notice": "Tião Ferreira 2017 - Natal/RN - Brazil. Make your name; Make a good game!"
+    "notice": "Ti\u00e3o Ferreira 2017 - Natal/RN - Brazil. Make your name; Make a good game!"
    }
   ],
   "dur": 2.974,
@@ -4090,7 +4090,7 @@
     "license": "CC-BY-SA 3.0",
     "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
     "file": "dropbomb-4seconds.mp3",
-    "notice": "Tião Ferreira 2017 - Natal/RN - Brazil. Make your name; Make a good game!"
+    "notice": "Ti\u00e3o Ferreira 2017 - Natal/RN - Brazil. Make your name; Make a good game!"
    }
   ],
   "dur": 4.425,
@@ -6563,7 +6563,7 @@
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "file": "Painsounds v2 - Track 1 - Arrrch.ogg",
-    "notice": "Lasse Bührmann, a.k.a Emopreben"
+    "notice": "Lasse B\u00fchrmann, a.k.a Emopreben"
    }
   ],
   "dur": 0.5,
@@ -6580,7 +6580,7 @@
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "file": "Painsounds v2 - Track 2 - Hurgh.ogg",
-    "notice": "Lasse Bührmann, a.k.a Emopreben"
+    "notice": "Lasse B\u00fchrmann, a.k.a Emopreben"
    }
   ],
   "dur": 0.57,
@@ -6597,7 +6597,7 @@
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "file": "Painsounds v2 - Track 3 - Huuurh.ogg",
-    "notice": "Lasse Bührmann, a.k.a Emopreben"
+    "notice": "Lasse B\u00fchrmann, a.k.a Emopreben"
    }
   ],
   "dur": 0.69,
@@ -6614,7 +6614,7 @@
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "file": "Painsounds v2 - Track 4 - Arrggh .ogg",
-    "notice": "Lasse Bührmann, a.k.a Emopreben"
+    "notice": "Lasse B\u00fchrmann, a.k.a Emopreben"
    }
   ],
   "dur": 0.574,
@@ -6631,247 +6631,10 @@
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
     "file": "Painsounds v2 - Track 5 - Urggh.ogg",
-    "notice": "Lasse Bührmann, a.k.a Emopreben"
+    "notice": "Lasse B\u00fchrmann, a.k.a Emopreben"
    }
   ],
   "dur": 0.57,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_01.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Groan_male_normalised.wav",
-    "author": "Adam_N",
-    "url": "https://freesound.org/s/171758/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 4.483,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_02.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 0.404,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_03.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 0.473,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_04.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 0.388,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_05.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 0.458,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_06.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 1.547,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_07.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 0.863,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_08.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 0.458,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_09.mp3": {
-  "sources": [
-   {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Injured Grunts",
-    "author": "trettfilms",
-    "url": "https://freesound.org/s/128227/",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
-   }
-  ],
-  "dur": 1.121,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_10.mp3": {
-  "sources": [
-   {
-    "source": "OpenGameArt.org",
-    "title": "grunts of male death and pain",
-    "author": "thebardofblasphemy",
-    "url": "https://opengameart.org/content/grunts-male-death-and-pain",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "death pain grunts.wav",
-    "notice": ""
-   }
-  ],
-  "dur": 2.209,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_11.mp3": {
-  "sources": [
-   {
-    "source": "OpenGameArt.org",
-    "title": "grunts of male death and pain",
-    "author": "thebardofblasphemy",
-    "url": "https://opengameart.org/content/grunts-male-death-and-pain",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "death pain grunts.wav",
-    "notice": ""
-   }
-  ],
-  "dur": 2.634,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_12.mp3": {
-  "sources": [
-   {
-    "source": "OpenGameArt.org",
-    "title": "grunts of male death and pain",
-    "author": "thebardofblasphemy",
-    "url": "https://opengameart.org/content/grunts-male-death-and-pain",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "death pain grunts.wav",
-    "notice": ""
-   }
-  ],
-  "dur": 1.75,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_13.mp3": {
-  "sources": [
-   {
-    "source": "OpenGameArt.org",
-    "title": "grunts of male death and pain",
-    "author": "thebardofblasphemy",
-    "url": "https://opengameart.org/content/grunts-male-death-and-pain",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "death pain grunts.wav",
-    "notice": ""
-   }
-  ],
-  "dur": 1.641,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_14.mp3": {
-  "sources": [
-   {
-    "source": "OpenGameArt.org",
-    "title": "grunts of male death and pain",
-    "author": "thebardofblasphemy",
-    "url": "https://opengameart.org/content/grunts-male-death-and-pain",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "death pain grunts.wav",
-    "notice": ""
-   }
-  ],
-  "dur": 2.149,
-  "channels": 1,
-  "processed": true
- },
- "human/wounded_15.mp3": {
-  "sources": [
-   {
-    "source": "OpenGameArt.org",
-    "title": "grunts of male death and pain",
-    "author": "thebardofblasphemy",
-    "url": "https://opengameart.org/content/grunts-male-death-and-pain",
-    "license": "CC0",
-    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "death pain grunts.wav",
-    "notice": ""
-   }
-  ],
-  "dur": 1.965,
   "channels": 1,
   "processed": true
  },
@@ -6929,15 +6692,15 @@
  "human/death_04.mp3": {
   "sources": [
    {
-    "source": "Freesound (via FSD50K dataset)",
-    "title": "Dying Breath",
-    "author": "qubodup",
-    "url": "https://freesound.org/s/169747/",
-    "license": "CC-BY 3.0",
-    "license_url": "https://creativecommons.org/licenses/by/3.0/"
+    "source": "Freesound",
+    "title": "Man dies",
+    "author": "starkvind",
+    "url": "https://freesound.org/s/559975/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
    }
   ],
-  "dur": 2.5,
+  "dur": 0.84,
   "channels": 1,
   "processed": true
  },
@@ -7115,7 +6878,7 @@
     "url": "https://opengameart.org/content/russian-swears-male-voice-pack",
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "Russian Swears Voice Pack/ru_swears_0001_fail_блять!.mp3",
+    "file": "Russian Swears Voice Pack/ru_swears_0001_fail_\u0431\u043b\u044f\u0442\u044c!.mp3",
     "notice": ""
    }
   ],
@@ -7132,7 +6895,7 @@
     "url": "https://opengameart.org/content/russian-swears-male-voice-pack",
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "Russian Swears Voice Pack/ru_swears_0006_fail_сука!.mp3",
+    "file": "Russian Swears Voice Pack/ru_swears_0006_fail_\u0441\u0443\u043a\u0430!.mp3",
     "notice": ""
    }
   ],
@@ -7149,7 +6912,7 @@
     "url": "https://opengameart.org/content/russian-swears-male-voice-pack",
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "Russian Swears Voice Pack/ru_swears_0007_fail_бля!.mp3",
+    "file": "Russian Swears Voice Pack/ru_swears_0007_fail_\u0431\u043b\u044f!.mp3",
     "notice": ""
    }
   ],
@@ -7166,7 +6929,7 @@
     "url": "https://opengameart.org/content/russian-swears-male-voice-pack",
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "Russian Swears Voice Pack/ru_swears_0009_fail_пиздец!.mp3",
+    "file": "Russian Swears Voice Pack/ru_swears_0009_fail_\u043f\u0438\u0437\u0434\u0435\u0446!.mp3",
     "notice": ""
    }
   ],
@@ -7183,7 +6946,7 @@
     "url": "https://opengameart.org/content/russian-swears-male-voice-pack",
     "license": "CC0",
     "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "file": "Russian Swears Voice Pack/ru_swears_0004_fail_охуеть!.mp3",
+    "file": "Russian Swears Voice Pack/ru_swears_0004_fail_\u043e\u0445\u0443\u0435\u0442\u044c!.mp3",
     "notice": ""
    }
   ],
@@ -9152,6 +8915,876 @@
    }
   ],
   "dur": 1.933,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_01.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Wounded man scream",
+    "author": "joseppujol",
+    "url": "https://freesound.org/s/221544/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.31,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_02.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Man screams in pain.mp3",
+    "author": "stuxer",
+    "url": "https://freesound.org/s/401210/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.69,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_03.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Man Screaming in Pain.wav",
+    "author": "AlpacaGuy",
+    "url": "https://freesound.org/s/460036/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.55,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_04.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Male Screams [1]",
+    "author": "marc3122",
+    "url": "https://freesound.org/s/556976/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.54,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_05.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Male Screams [1]",
+    "author": "marc3122",
+    "url": "https://freesound.org/s/556976/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.53,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_06.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "human male scream multi",
+    "author": "JohnsonBrandEditing",
+    "url": "https://freesound.org/s/173944/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 3.05,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_07.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "human male scream multi",
+    "author": "JohnsonBrandEditing",
+    "url": "https://freesound.org/s/173944/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.23,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_08.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "human male scream multi",
+    "author": "JohnsonBrandEditing",
+    "url": "https://freesound.org/s/173944/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.2,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_09.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "human male scream multi",
+    "author": "JohnsonBrandEditing",
+    "url": "https://freesound.org/s/173944/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.26,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_10.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "human male scream multi",
+    "author": "JohnsonBrandEditing",
+    "url": "https://freesound.org/s/173944/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.76,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_11.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Moans and screams of agony of military soldiers.flac",
+    "author": "qubodup",
+    "url": "https://freesound.org/s/166943/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 3.13,
+  "channels": 1,
+  "processed": true
+ },
+ "human/scream_12.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Moans and screams of agony of military soldiers.flac",
+    "author": "qubodup",
+    "url": "https://freesound.org/s/166943/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 3.03,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_01.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 3: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344680/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.24,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_02.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 3: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344680/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.58,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_03.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 3: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344680/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.83,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_04.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 3: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344680/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.19,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_05.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 3: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344680/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.92,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_06.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 3: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344680/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.49,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_07.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 3: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344680/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 3.99,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_08.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.03,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_09.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.97,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_10.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.74,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_11.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.2,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_12.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.64,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_13.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 6.42,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_14.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.25,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_15.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.12,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_16.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.01,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_17.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.11,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_18.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.19,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_19.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.05,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_20.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 2: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344681/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.23,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_21.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 1: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344682/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.93,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_22.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Pain part 1: groan, torture, suffering, despair, man, male",
+    "author": "kentspublicdomain",
+    "url": "https://freesound.org/s/344682/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 2.51,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_23.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Injured Moan",
+    "author": "starkvind",
+    "url": "https://freesound.org/s/559974/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.26,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_24.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Wounded coughing.mp3",
+    "author": "Morshuman",
+    "url": "https://freesound.org/s/556006/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.91,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_25.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Wounded coughing.mp3",
+    "author": "Morshuman",
+    "url": "https://freesound.org/s/556006/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.86,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_26.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.71,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_27.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.39,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_28.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.24,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_29.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.53,
+  "channels": 1,
+  "processed": true
+ },
+ "human/wounded_30.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Moans and screams of agony of military soldiers.flac",
+    "author": "qubodup",
+    "url": "https://freesound.org/s/166943/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 3.08,
+  "channels": 1,
+  "processed": true
+ },
+ "human/death_05.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "The Last gasp before death",
+    "author": "randbsoundbites",
+    "url": "https://freesound.org/s/798649/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.92,
+  "channels": 1,
+  "processed": true
+ },
+ "human/death_06.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "The Last gasp before death",
+    "author": "randbsoundbites",
+    "url": "https://freesound.org/s/798649/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.25,
+  "channels": 1,
+  "processed": true
+ },
+ "human/death_07.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.68,
+  "channels": 1,
+  "processed": true
+ },
+ "human/death_08.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.56,
+  "channels": 1,
+  "processed": true
+ },
+ "human/death_09.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.82,
+  "channels": 1,
+  "processed": true
+ },
+ "human/death_10.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.31,
+  "channels": 1,
+  "processed": true
+ },
+ "human/death_11.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Various Man Dying Grunts.mp3",
+    "author": "SnowFightStudios",
+    "url": "https://freesound.org/s/643671/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.09,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_27.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Injury scream",
+    "author": "joseppujol",
+    "url": "https://freesound.org/s/221543/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.06,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_28.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Male Scream",
+    "author": "Guy110",
+    "url": "https://freesound.org/s/353189/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.63,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_29.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Male Screams [1]",
+    "author": "marc3122",
+    "url": "https://freesound.org/s/556976/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.71,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_30.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Male Screams [1]",
+    "author": "marc3122",
+    "url": "https://freesound.org/s/556976/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.71,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_31.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Male Screams [1]",
+    "author": "marc3122",
+    "url": "https://freesound.org/s/556976/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.73,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_32.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "Male Screams [1]",
+    "author": "marc3122",
+    "url": "https://freesound.org/s/556976/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.69,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_33.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "male pain sound effects.wav",
+    "author": "rockittt",
+    "url": "https://freesound.org/s/442288/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 0.46,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_34.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "male pain sound effects.wav",
+    "author": "rockittt",
+    "url": "https://freesound.org/s/442288/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.12,
+  "channels": 1,
+  "processed": true
+ },
+ "human/pain_35.mp3": {
+  "sources": [
+   {
+    "source": "Freesound",
+    "title": "male pain sound effects.wav",
+    "author": "rockittt",
+    "url": "https://freesound.org/s/442288/",
+    "license": "CC0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+   }
+  ],
+  "dur": 1.23,
   "channels": 1,
   "processed": true
  }

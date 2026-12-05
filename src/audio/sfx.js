@@ -40,7 +40,7 @@ const MIX = {
   turret_traverse: [-6, 6, 'vehicles'], servo_stop: [-13, 5, 'vehicles'], hatch: [-11, 5, 'vehicles'],
   fire_vehicle_loop: [-9, 8, 'vehicles'], fire_loop: [-12, 6, 'vehicles'], fire_loop_b: [-12, 6, 'vehicles'],
   footstep_rubble: [-19, 3, 'foley'], footstep_concrete: [-19, 3, 'foley'], footstep_gravel: [-19, 3, 'foley'], gear_rattle: [-21, 3, 'foley'], body_fall: [-12, 5, 'foley'],
-  pain: [-2, 10, 'voice'], death: [-2, 10, 'voice'], wounded: [-6, 8, 'voice'], shout: [-1, 12, 'voice'], curse_ru: [-4, 10, 'voice'], radio: [-6, 10, 'voice'],
+  pain: [-2, 10, 'voice'], death: [-2, 10, 'voice'], wounded: [-5, 8, 'voice'], scream: [-1, 12, 'voice'], shout: [-1, 12, 'voice'], curse_ru: [-4, 10, 'voice'], radio: [-6, 10, 'voice'],
   ambience_city: [-11, 10, 'amb'], ambience_wind: [-13, 10, 'amb'], ambience_wind_gusty: [-14, 10, 'amb'], ambience_battle: [-15, 10, 'amb'],
   siren_air_raid: [-16, 10, 'amb'], radio_static: [-18, 3, 'amb'],
   ui_click: [-8, 1, 'ui'], ui_select: [-9, 1, 'ui'], ui_order: [-8, 1, 'ui'], ui_hover: [-14, 1, 'ui'], ui_alert: [-6, 1, 'ui'], ui_error: [-8, 1, 'ui'],
@@ -49,7 +49,7 @@ const MIX = {
 const CAT_GROUP = { weapons: 'weapons', ballistics: 'ballistics', explosions: 'explosions', vehicles: 'vehicles', foley: 'foley', human: 'voice', ambience: 'amb', ui: 'ui' };
 const GROUP_CAP = { weapons: 28, explosions: 12, ballistics: 10, vehicles: 8, foley: 8, voice: 4, amb: 8, ui: 4 };
 const TOTAL_CAP = 64;
-const KEY_CAP = { bullet_whizz: 3, ricochet: 3, impact_concrete: 5, impact_dirt: 5, impact_metal: 4, footstep_rubble: 3, footstep_gravel: 3, pain: 2, death: 2, wounded: 2, shout: 2, explosion_far: 5, shell_incoming: 4, mortar_incoming: 3, debris: 4, radio: 1 };
+const KEY_CAP = { bullet_whizz: 3, ricochet: 3, impact_concrete: 5, impact_dirt: 5, impact_metal: 4, footstep_rubble: 3, footstep_gravel: 3, pain: 2, death: 2, wounded: 2, scream: 2, shout: 2, explosion_far: 5, shell_incoming: 4, mortar_incoming: 3, debris: 4, radio: 1 };
 // random variation per group: [rate +-, gain dB +-]
 const VAR = { weapons: [0.035, 1.5], explosions: [0.07, 2], ballistics: [0.09, 3], vehicles: [0.05, 1.5], foley: [0.08, 3], voice: [0.04, 1.5], amb: [0.06, 2], ui: [0.01, 0] };
 const REVERB_SEND = { weapons: 1, explosions: 1, ballistics: 0.55, vehicles: 0.35, foley: 0.3, voice: 0.45, amb: 0.5, ui: 0 };

@@ -1010,17 +1010,26 @@
    "human/pain_21.mp3",
    "human/pain_22.mp3",
    "human/pain_24.mp3",
-   "human/pain_26.mp3"
+   "human/pain_26.mp3",
+   "human/pain_27.mp3",
+   "human/pain_28.mp3",
+   "human/pain_29.mp3",
+   "human/pain_30.mp3",
+   "human/pain_31.mp3",
+   "human/pain_32.mp3",
+   "human/pain_33.mp3",
+   "human/pain_34.mp3",
+   "human/pain_35.mp3"
   ]
  },
  "wounded": {
   "category": "human",
-  "gain": 0.5,
+  "gain": 0.55,
   "loop": false,
   "spatial": true,
   "refDistance": 5,
-  "maxDistance": 80,
-  "note": "wounded groans / moans (tasteful, non-verbal)",
+  "maxDistance": 90,
+  "note": "badly wounded: moans, groans, laboured breathing, coughing (played while a man lies critical)",
   "files": [
    "human/wounded_01.mp3",
    "human/wounded_02.mp3",
@@ -1036,7 +1045,22 @@
    "human/wounded_12.mp3",
    "human/wounded_13.mp3",
    "human/wounded_14.mp3",
-   "human/wounded_15.mp3"
+   "human/wounded_15.mp3",
+   "human/wounded_16.mp3",
+   "human/wounded_17.mp3",
+   "human/wounded_18.mp3",
+   "human/wounded_19.mp3",
+   "human/wounded_20.mp3",
+   "human/wounded_21.mp3",
+   "human/wounded_22.mp3",
+   "human/wounded_23.mp3",
+   "human/wounded_24.mp3",
+   "human/wounded_25.mp3",
+   "human/wounded_26.mp3",
+   "human/wounded_27.mp3",
+   "human/wounded_28.mp3",
+   "human/wounded_29.mp3",
+   "human/wounded_30.mp3"
   ]
  },
  "death": {
@@ -1050,7 +1074,15 @@
   "files": [
    "human/death_01.mp3",
    "human/death_02.mp3",
-   "human/death_03.mp3"
+   "human/death_03.mp3",
+   "human/death_04.mp3",
+   "human/death_05.mp3",
+   "human/death_06.mp3",
+   "human/death_07.mp3",
+   "human/death_08.mp3",
+   "human/death_09.mp3",
+   "human/death_10.mp3",
+   "human/death_11.mp3"
   ]
  },
  "shout": {
@@ -1436,6 +1468,29 @@
    "explosions/mortar_impact_04.mp3",
    "explosions/mortar_impact_05.mp3",
    "explosions/mortar_impact_06.mp3"
+  ]
+ },
+ "scream": {
+  "category": "human",
+  "gain": 0.7,
+  "loop": false,
+  "spatial": true,
+  "refDistance": 7,
+  "maxDistance": 160,
+  "note": "agonised screaming: a man just torn by a blast / hit badly, the first seconds down",
+  "files": [
+   "human/scream_01.mp3",
+   "human/scream_02.mp3",
+   "human/scream_03.mp3",
+   "human/scream_04.mp3",
+   "human/scream_05.mp3",
+   "human/scream_06.mp3",
+   "human/scream_07.mp3",
+   "human/scream_08.mp3",
+   "human/scream_09.mp3",
+   "human/scream_10.mp3",
+   "human/scream_11.mp3",
+   "human/scream_12.mp3"
   ]
  }
 }

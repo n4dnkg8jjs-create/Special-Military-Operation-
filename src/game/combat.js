@@ -453,7 +453,7 @@ export class Combat {
         if (t.dragging) { if (t.dragging.dragger === t) t.dragging.dragger = null; if (t.dragging.dragAssist === t) t.dragging.dragAssist = null; t.dragging = null; }
         if (t.slotRef) { t.slotRef.occupant = null; t.slotRef = null; }   // (keeps lying in his room: inside stays set -- cleared, he was slid out through the wall to the street)
         sq.onCasualty(t, false); g.stats[sq.side].wia++;
-        if (g.camDist(t.pos) < 80) g.sfx('pain', t.pos);
+        t.downAt = g.time; t.downBad = heavy; t.voiceT = 0.15 + Math.random() * 0.3;   /* (squad.js: screams, then moans while he lies there) */
         if (shooter) (shooter.squad || shooter).stats.kills += 0.5;
       } else { t.wasDown = true; t.die(null, { from: fromPos, blast: blast || W.type === 'blast', power: dmg, head }); g.onDeath(t, shooter, false); }   // (already counted as a casualty when he went down)
     } else if (t.hp < (TUNING.wound?.lightHp ?? 55) && t.state === 'ok') {
@@ -700,6 +700,7 @@ export class Combat {
         }
         if (s.stance === 'prone') k *= 0.55;
         if (Math.random() < 0.15 + k) this.hitSoldier(s, { dmg: [dmgRange[0] * k, dmgRange[1] * k], type: 'blast' }, at, true, owner);
+        g.gore?.blast(s, at, d, radius, owner);   /* (gore.js: limbs torn off by a burst this close - scaled distance) */
       }
       if (sq.side) sq.addMorale(-1.5 * power * (sq.center().distanceTo(at) < supR ? 1 : 0));
     }

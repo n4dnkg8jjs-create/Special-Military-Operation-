@@ -175,6 +175,29 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   painted from the head geometry - run on the git original), tape_lift.py (tape bands out of the sleeve cloth; run ONCE).
   Perf: never call updateMatrixWorld(true) before getWorldPosition (it already updates the parents) - seatWorld was 7 % of a battle.
   Wikimedia Commons API works from here with a generic User-Agent and a few seconds between requests (search + thumburl downloads).
+- Session 7 (on main): faces v3 (faces_v2.py: brows from references, smooth, no splotches). Kit v6/v7 tools (numpy, patch the
+  shipped GLBs, run on the files as they are on main - not idempotent unless said):
+  tools/blender/soldiers/skinpose.py = LBS poser of any shipped mesh in any clip (SkinGLB(path).pose(clip, f), .prim(), .skin(),
+  nearest_tri) - use it to MEASURE floating / clipping / gaps in poses; band_weights_v3.py (tape bands take the cloth's exact
+  weights, idempotent); gear_skin.py (vest / pouches / radio / arm armour take the cloth weights under them, kneepads / groin plate /
+  packs ride rigid; LOD1 parts mapped from the nearest LOD0 vertex - v6 without that SHATTERED the LOD1 trousers, check LOD1
+  after any weight patch: preview_kit.html `lod=1`); boot_shade.py (run ONCE: LOD1 boots lifted into the trouser cuff - they
+  stopped up to 11 cm under the hem = the see-through 'invisible legs'; hidden shaft shaded via COLOR_0, the AO channel the atlas
+  materials multiply). camo_tex.accessor reads interleaved views (stride 36: POSITION 0, JOINTS 28, WEIGHTS 32).
+  Gore v1 (src/fx/gore.js): combat.explode -> gore.blast(s, at, d, radius): scaled distance Z = d / W^(1/3), W ~ 0.0022 r^3 kg;
+  Z < 1.6 a distal limb may go (dead men only), < 1.0 kills + 1-2 limbs, < 0.55 torn apart (+ head 30 %, organs 65 %). A cut
+  limb = triangles skinned > 50 % to the bones below the cut, CPU-skinned once (getVertexPosition) into a rigid gib; on the body
+  the cut bone is scaled to 0.001 and a stump (flesh dome + bone + shreds) is parented to its parent bone (rest rotations are
+  identity, so bone-local = model axes). Gibs: rigid steps, lie-down torque, exact rest on their lowest vertex, frozen; drops
+  (instanced), heartbeat spurts, pool + downhill runnel through fx/blood.js add(). `?gore=0` off. Not networked (visual only).
+  tools/dev/goretest.mjs <map> <out> [radius] [dist] = burst beside a man + close screenshots.
+  Voices v2: assets/audio/human scream_* (new key 'scream'), wounded_* (moans / groans / breathing / coughs; the old set was never
+  played), death_04+, pain_27+ - CC0 Freesound (credits.json); squad.js: a critical man screams the first seconds (longer after a
+  blast / heavy round), then moans every few s, weaker as he bleeds out. Freesound search pages work from here
+  (`/search/?q=..&f=license:"Creative Commons 0"`, previews cdn.freesound.org/previews/.../ID_USER-hq.mp3).
+  Fleck tone (tools/blender/soldiers/fleck_tone.py, applied to soldier_ua.glb ONLY - EMR's pale pixels are its pattern): near-white
+  MultiCam flecks in the atlas cloth pulled toward the surround (a guess at the owner's 'sharp triangles' - no shard geometry found
+  at LOD0; ask for a photo if it persists). Gore gibs fly in ~1/30 s substeps; launch height capped (a shin went 20 m up).
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,

@@ -237,7 +237,7 @@ export class DamageSkin {
       const c = hip.clone().lerp(nk, t); c.x += Math.sin(ang) * 0.17; c.z += Math.cos(ang) * 0.15;   // on the plate carrier / jacket surface
       w = { c, r: 0.085 + 0.03 * R(), seg: null, out: new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang)) };
     } else {
-      const side = R() < 0.5 ? 'L' : 'R';
+      const side = opt.side || (R() < 0.5 ? 'L' : 'R');
       const kind = { thigh: 'thigh', shin: 'shin', upperarm: 'arm', fore: 'fore' }[region] ||
         (region === 'leg' || (region === 'limb' && R() < 0.55) ? (R() < 0.6 ? 'thigh' : 'shin') : (R() < 0.55 ? 'arm' : 'fore'));
       const seg = kind + side, [b0, b1, rad] = SEG[seg];
@@ -249,7 +249,8 @@ export class DamageSkin {
       rd.normalize().applyAxisAngle(ax, (R() - 0.5) * 1.8);
       w = { c: p.clone().addScaledVector(rd, rad * 0.95), r: (opt.frag ? 0.05 : 0.06) + rad * 0.4 + 0.02 * R(), seg, axP: p, ax, rad };
     }
-    w.blood = opt.dead ? 0.85 : 0.55 + 0.2 * R(); w.type = T_OPEN; w.r0 = w.r; w.grow = 0; w.band = null;
+    if (opt.big) w.r *= 1.6;   // (gore.js: a stump / torn-open body soaks far more cloth)
+    w.blood = opt.big ? 1 : opt.dead ? 0.85 : 0.55 + 0.2 * R(); w.type = T_OPEN; w.r0 = w.r; w.grow = 0; w.band = null;
     if (this.wounds.length >= MAX_WOUNDS) { // merge: grow the nearest one instead
       let best = null, bd = 1e9; for (const o of this.wounds) { const d = o.c.distanceTo(w.c); if (d < bd && o.type === T_OPEN) { bd = d; best = o; } }
       if (best) { best.blood = Math.min(1, best.blood + 0.2); best.r = Math.min(best.r0 * 1.8, best.r * 1.15); }

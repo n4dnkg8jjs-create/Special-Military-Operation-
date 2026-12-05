@@ -23,6 +23,7 @@ import { setupAtgmTrucks } from './atgmTruck.js';
 import { setupFires } from './fireMission.js';
 import { FACTIONS, TUNING } from '../config.js';
 import { BloodDecals } from '../fx/blood.js';
+import { Gore } from '../fx/gore.js';
 import { HeliSupport } from './heli.js';
 
 const Q = new URLSearchParams(location.search);
@@ -82,6 +83,7 @@ export class Game {
     this.fx = new FX(this.scene, this.renderer.sunDir, this.opts.quality);
     this.fx.waterY = (x, z) => this.city?.waterY?.(x, z) ?? null;   /* (water v2: splashes, not dirt) */
     this.blood = this.noRender ? null : new BloodDecals(this.scene);   // pools under the bleeding, smears where casualties are dragged (fx/blood.js)
+    this.gore = this.noRender ? null : new Gore(this);   // blast dismemberment, arterial bleeding, organs (fx/gore.js)
     this.treeDamage = setupTreeDamage(this);   // shelled trees lose leaves, splinter, snap (world/treeDamage.js; driven by fx.explosion)
     this.combat = new Combat(this); this.cqb = new CQB(this);   // building clearing (game/cqb.js)
     this.cam = new RTSCamera(this.renderer.camera, canvas, BOUNDS);
@@ -762,6 +764,7 @@ export class Game {
     const cp = this.renderer.camera.position; updateLods(cp);
     this.fx.update(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale), cp);
     this.blood?.update(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale), this);
+    this.gore?.update(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale));
     if (!this.paused) this.heli?.update(Math.min(dt, 0.05) * this.timeScale);
     for (const d of this.city.dynamic.children) if (d.userData.rise > 0) { const k = Math.min(d.userData.rise, dt * 0.8); d.position.y += k; d.userData.rise -= k; }
     if (this.audio.ok) { const f = this.cam.focus; this.audio.setListener({ x: f.x * 0.7 + cp.x * 0.3, y: 12 + (cp.y - 12) * 0.3, z: f.z * 0.7 + cp.z * 0.3 }, new THREE.Vector3(f.x - cp.x, 0, f.z - cp.z).normalize()); }

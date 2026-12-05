@@ -1228,6 +1228,14 @@ export class Squad {
     if (s.state === 'critical') {
       s.bleed -= dt * (s.dragger && s.dragger.dragPhase === 'treat' ? 0.25 : 1);
       if (s.bleed <= 0) { s.die('death_crumple'); g.onDeath(s, null, true); }
+      // voice (s7): the first seconds down he screams (a blast / heavy round: louder, longer), then moans, groans, breathes hard and
+      // coughs every few seconds, weaker as he bleeds out; quiet while a medic works on him. Only heard near the camera.
+      s.voiceT = (s.voiceT ?? (0.6 + Math.random() * 1.2)) - dt;
+      if (s.voiceT <= 0 && s.state === 'critical') {
+        const cd = g.camDist(s.pos), down = g.time - (s.downAt ?? (s.downAt = g.time)), weak = Math.max(0.35, Math.min(1, s.bleed / 60));
+        if (cd < 90 && !(s.dragger && s.dragger.dragPhase === 'treat' && Math.random() < 0.6)) g.sfx(down < (s.downBad ? 9 : 4) && Math.random() < 0.8 ? 'scream' : 'wounded', s.pos, { gain: weak });
+        s.voiceT = (down < 8 ? 2.2 + Math.random() * 2.5 : 4 + Math.random() * 7) / weak;
+      }
       if (!s.dragger && s.vel.lengthSq() < 0.01 && Math.random() < dt * 0.05 && !g.nav.trench?.[g.nav.idx(s.pos.x, s.pos.z)]) { // crawl a little towards cover (in a trench: he is in it)
         const [cx, cz] = g.nav.nearestFree(s.pos.x + (Math.random() - .5) * 4, s.pos.z + (this.side === 'player' ? 3 : -3), 0.4, 3); s.path = [[cx, cz]]; s.pathI = 0; s.crawl = true;
       }
