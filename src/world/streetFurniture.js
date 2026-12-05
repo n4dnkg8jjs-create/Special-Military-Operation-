@@ -207,7 +207,7 @@ export function buildStreetFurniture(w, plan, { size = 1000, seed = 1, town = ''
   for (const l of plan.rails || []) segAdd(l.pts, 2.0);   // (ballast bed)
   const segHit = (x, z, pad) => { const l = SG.get(Math.floor(x / SC) * 8192 + Math.floor(z / SC)); if (l) for (const s of l) if (segD(x, z, s[0], s[1], s[2], s[3]) < s[4] + pad) return true; return false; };
   const surfHit = (x, z, pad) => (PV ? PV.asphalt(x, z) < pad + 0.25 : onRoad(x, z, 0.3)) || segHit(x, z, pad);
-  const free = (x, z, pad = 0.35) => Math.abs(x) < half - 2 && Math.abs(z) < half - 2 && !surfHit(x, z, pad) && !inKit(x, z, pad + 0.3) && !w.overlapsBuilding?.(x, z, pad, pad, 0.3) && !w.solidHit?.(x, z, pad * 0.5, pad * 0.5, 0, 0.05);
+  const free = (x, z, pad = 0.35) => Math.abs(x) < half - 2 && Math.abs(z) < half - 2 && !surfHit(x, z, pad) && !inKit(x, z, pad + 0.3) && !w.overlapsBuilding?.(x, z, pad, pad, 0.3) && !w.solidHit?.(x, z, pad * 0.5, pad * 0.5, 0, 0.05) && !w.railNear?.(x, z, 2.5 + pad);   /* (rails v7: no sign post in the track bed) */
   // nudge a spot out of the carriageway / corner apron (down the distance gradient) onto the pavement / verge behind
   // the kerb line; null if that takes more than 4 m
   const fix = (x, z, pad = 0.35) => {

@@ -229,7 +229,7 @@ export class City {
     };
     const dugoutFrom = (s, p, bx, bz, w = 0.5) => {
       const L = Math.hypot(bx, bz); bx /= L; bz /= L; const sx = -bz, sz = bx, d0 = w + 0.1, cx = p[0] + bx * (d0 + 3.2 + 2.5), cz = p[1] + bz * (d0 + 3.2 + 2.5);
-      const clear = [[-2.4, -2.6], [2.4, -2.6], [-2.4, 2.6], [2.4, 2.6], [0, 0], [0, -1.5]].every(([u, v]) => { const x = cx + sx * u + bx * v, z = cz + sz * u + bz * v; return T.cutSDF(x, z) > 0.4 && !onRoad(x, z, 2) && !T.keepOut(x, z); });
+      const clear = [[-2.4, -2.6], [2.4, -2.6], [-2.4, 2.6], [2.4, 2.6], [0, 0], [0, -1.5]].every(([u, v]) => { const x = cx + sx * u + bx * v, z = cz + sz * u + bz * v; return T.cutSDF(x, z) > 0.4 && !onRoad(x, z, 2) && !T.keepOut(x, z) && !this.railNear?.(x, z, 3); });   /* (rails v7: no dugout dug into a track bed) */
       if (!clear) return false;
       const ch = T.dugout(p[0] + bx * d0, p[1] + bz * d0, bx, bz, { sys: s.key });
       s.dugouts.push({ x: ch[0], z: ch[1], door: [p[0], p[1]], dir: [bx, bz], occupants: new Set() });

@@ -240,6 +240,8 @@ function ruinPoles(w, mats, lines, att, pole) {
     const N = w.restOn ? w.restOn(pole, x, z, ry, tilt, (R() - 0.5) * 0.1, down ? 0.06 : 0.25) : trs(x, 0, z, ry, 1, tilt, 0);
     if (down) { // the lying pole must not cross a road or end in a wall
       let ok = true; for (let t = 1; t < 9; t += 1.5) { e.set(0, t, 0).applyMatrix4(N); if (w.net?.hit(e.x, e.z, 0.6) || (w.paved && w.paved.paved(e.x, e.z) < 0.3) || w.railNear?.(e.x, e.z, 2.2) || w.overlapsBuilding?.(e.x, e.z, 0.3, 0.3, 0.3) || w.terrain.cutSDF(e.x, e.z) < 0.6) { ok = false; break; } } if (!ok) continue;
+    } else { // (rails v7) a leaning pole does not hang its top over a track bed or into a wall
+      let ok = true; for (let t = 4; t < 10; t += 1.5) { e.set(0, t, 0).applyMatrix4(N); if (w.railNear?.(e.x, e.z, 2.4) || w.overlapsBuilding?.(e.x, e.z, 0.3, 0.3, 0.3)) { ok = false; break; } } if (!ok) continue;
     }
     mats[i] = N; S.stats.poles++; if ((S.poleSpots ||= []).length < 40) S.poleSpots.push([Math.round(x), Math.round(z), down ? 1 : 0]);
     const now = att.map(a => a.clone().applyMatrix4(N));

@@ -286,10 +286,69 @@ function rippleTex() {
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1), i = (y * n + x) * 4; d[i] = Math.max(0, Math.min(255, 128 + dx * 150)); d[i + 1] = Math.max(0, Math.min(255, 128 + dy * 150)); d[i + 2] = 255; d[i + 3] = 255; }
   const t = _ripple = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
+// ================================================================ rails v7 (owner: Avdiivka's tracks clipped the stops, ran
+// hard against the pavement and had bumps in every curve). Done ONCE per map on a copy of the OSM data, before anything reads
+// the lines (props, trees, pavement cuts, stops, the track itself all keep off the same corrected line):
+//  - OSM ways that meet end to end and carry on in the same direction are joined (each was smoothed on its own: a corner at
+//    every join);
+//  - resampled every 4 m and relaxed (Laplacian, ends fixed): curvature changes smoothly, no kinks from uneven OSM nodes;
+//  - where a track runs alongside a carriageway it is moved out until its ballast clears the pavement by a grass strip
+//    (road half-width + pavement + 1 m + 2.1 m ballast; at most 4.5 m); the tracks of a double line move together.
+const _railPrep = new WeakMap();
+function prepRails(D) {
+  if (!D?.lines) return D; if (_railPrep.has(D)) return _railPrep.get(D);
+  const isR = l => /^rail/.test(l.t), rest = D.lines.filter(l => !isR(l));
+  let L = D.lines.filter(isR).map(l => ({ ...l, pts: l.pts.map(p => [p[0], p[1]]) }));
+  const dirAt = (P, end) => { const a = end ? P[P.length - 2] : P[1], b = end ? P[P.length - 1] : P[0], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };   /* outward at that end */
+  for (let merged = true; merged;) {
+    merged = false;
+    outer: for (let i = 0; i < L.length; i++) for (let j = 0; j < L.length; j++) {
+      if (i === j) continue; const A = L[i].pts, B = L[j].pts;
+      for (const ea of [true, false]) for (const eb of [true, false]) {
+        const pa = ea ? A[A.length - 1] : A[0], pb = eb ? B[B.length - 1] : B[0];
+        if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) > 1.0) continue;
+        const da = dirAt(A, ea), db = dirAt(B, eb); if (-(da[0] * db[0] + da[1] * db[1]) < 0.77) continue;   /* B carries on where A ends (< 40 deg) */
+        const a2 = ea ? A : A.slice().reverse(), b2 = eb ? B.slice().reverse() : B;
+        L[i] = { ...L[i], pts: a2.concat(b2.slice(1)) }; L.splice(j, 1); merged = true; break outer;
+      }
+    }
+  }
+  const resample = (P, step) => { const out = [P[0]]; let acc = 0; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], d = Math.hypot(bx - ax, bz - az); let t = step - acc; while (t <= d) { out.push([ax + (bx - ax) * t / d, az + (bz - az) * t / d]); t += step; } acc = d - (t - step); } const e = P[P.length - 1], q = out[out.length - 1]; if (Math.hypot(e[0] - q[0], e[1] - q[1]) > step * 0.35) out.push(e); else out[out.length - 1] = e; return out; };
+  const relax = (P, n) => { for (let k = 0; k < n; k++) { const Q = P.map(p => p.slice()); for (let i = 1; i < P.length - 1; i++) { Q[i][0] = P[i][0] * 0.5 + (P[i - 1][0] + P[i + 1][0]) * 0.25; Q[i][1] = P[i][1] * 0.5 + (P[i - 1][1] + P[i + 1][1]) * 0.25; } P = Q; } return P; };
+  L = L.map(l => ({ ...l, pts: relax(resample(l.pts, 4), 30), prep: true }));
+  // clearance from roads running alongside
+  const roads = (D.roads || []).filter(r => r.type === 'paved' || r.type === 'street');
+  const V = [];
+  L.forEach((l, li) => l.pts.forEach((p, i) => {
+    const P = l.pts, a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], tl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, tx = (b[0] - a[0]) / tl, tz = (b[1] - a[1]) / tl;
+    let best = null;
+    for (let ri = 0; ri < roads.length; ri++) { const r = roads[ri]; for (let k = 0; k < r.pts.length - 1; k++) {
+      const [ax, az] = r.pts[k], [bx, bz] = r.pts[k + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-9; let t = ((p[0] - ax) * dx + (p[1] - az) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const cx = ax + dx * t, cz = az + dz * t, d = Math.hypot(p[0] - cx, p[1] - cz); if (d > 16 || d < 0.3) continue;
+      const ul = Math.sqrt(l2); if (Math.abs((dx * tx + dz * tz) / ul) < 0.87) continue;   /* parallel only: level crossings stay */
+      if (!best || d < best.d) best = { d, ri, nx: (p[0] - cx) / d, nz: (p[1] - cz) / d, r };
+    } }
+    const need = best ? Math.max(0, Math.min(4.5, best.r.w / 2 + swOf(best.r) + 1.0 + 2.1 - best.d)) : 0;
+    V.push({ li, i, x: p[0], z: p[1], ri: best?.ri ?? -1, nx: best?.nx ?? 0, nz: best?.nz ?? 0, p: need });
+  }));
+  // a double line moves as one: each point takes the largest push of any track point beside it along the same road side
+  const cell = new Map(), ck = (x, z) => Math.floor(x / 10) + ',' + Math.floor(z / 10);
+  for (const v of V) (cell.get(ck(v.x, v.z)) || cell.set(ck(v.x, v.z), []).get(ck(v.x, v.z))).push(v);
+  for (const v of V) { v.sx = v.nx * v.p; v.sz = v.nz * v.p; if (v.ri < 0) continue; let m = v.p;
+    for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const u of cell.get(ck(v.x + gx * 10, v.z + gz * 10)) || []) if (u.ri === v.ri && u.p > m && Math.hypot(u.x - v.x, u.z - v.z) < 9 && u.nx * v.nx + u.nz * v.nz > 0.8) { m = u.p; v.sx = v.nx * m; v.sz = v.nz * m; } }
+  L.forEach((l, li) => {
+    const W = V.filter(v => v.li === li), n = W.length, sx = W.map(v => v.sx), sz = W.map(v => v.sz);
+    const mx = sx.map((_, i) => { let b = 0, bi = i; for (let k = Math.max(0, i - 2); k <= Math.min(n - 1, i + 2); k++) { const q = Math.hypot(sx[k], sz[k]); if (q > b) { b = q; bi = k; } } return bi; });
+    const ax = mx.map(k => sx[k]), az = mx.map(k => sz[k]);
+    const P = l.pts.map((p, i) => { let x = 0, z = 0, c = 0; for (let k = Math.max(0, i - 6); k <= Math.min(n - 1, i + 6); k++) { x += ax[k]; z += az[k]; c++; } return i === 0 || i === n - 1 ? [p[0] + ax[i], p[1] + az[i]] : [p[0] + x / c, p[1] + z / c]; });
+    l.pts = relax(P, 6);
+  });
+  const out = { ...D, lines: rest.concat(L) }; _railPrep.set(D, out); return out;
+}
 // ================================================================ shared world-building (mixed into both classes)
 const Real = {
   realSetup() {
-    const D = this.osm = REAL_DATA[MAP.real]; this.real = true; this.urban = MAP.kind !== 'rural';
+    const D = this.osm = prepRails(REAL_DATA[MAP.real]); this.real = true; this.urban = MAP.kind !== 'rural';
     this.rng = mulberry(MAP.seed || 9157);
     this.place = {}; this.CS = 2; this.CN = Math.ceil(MAP_SIZE / this.CS); this.conceal = new Uint8Array(this.CN * this.CN).fill(255);
     this.nav.maxIter = 900000; this.streetDebris = this.urban ? 40 : 0;
@@ -862,7 +921,7 @@ const Real = {
     // rails can't turn on a point: the mapped polylines are rounded off (Chaikin, 3 passes: corners become ~10-30 m arcs)
     const smooth = Q => { let A = Q; for (let k = 0; k < 3; k++) { if (A.length < 3) break; const B = [A[0]]; for (let i = 0; i < A.length - 1; i++) { const [ax, az] = A[i], [bx, bz] = A[i + 1]; B.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]); } B.push(A[A.length - 1]); A = B; } return A; };
     for (const l of lines) {
-      const P = densify(smooth(l.pts), 3);
+      const P = l.prep ? densify(l.pts, 2) : densify(smooth(l.pts), 3);
       ribbon(ballast, P, 2.1, 0.025, { uvMode: 'strip', tile: 3 });   // (under the asphalt, ROAD_Y, where they overlap)
       walk(P, 0.75, (x, z, ux, uz) => { if (!onRoad(x, z) && !this.net.hit(x, z, 0.3)) sleepers.push(trs(x, 0.06, z, Math.atan2(-uz, ux) + Math.PI / 2, 1, 0, (this.rng() - 0.5) * 0.06)); });
       // runs: split where the line goes on / off the carriageway
