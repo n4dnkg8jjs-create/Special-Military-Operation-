@@ -164,6 +164,17 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   STATE_EV + the length table ('br' was missing and froze world damage on the joiner); 'cs' section collapse; pushOver trees; riders
   pinned to their hull in the hull frame; host death clip; squad rows carry carrier / building / cellar; joiner orderSmoke /
   toggleCellar / deployMount reach the host; map fires re-seeded). tools/mp_sync.mjs 90 city: no desyncs.
+- Session 6e (on main): busy v1 (combat.js soldierCombat: no firing while dragging / holding a slung rifle (medevac driver pull:
+  s.holdSlung) / jumping / hatch, nor crawling or limping on the move), shrapnel v1 (combat.js fragHits: invisible fragments beyond
+  the blast radius - Poisson hits by stance area, one LOS per fragment via nav.occluded, house / panel-block cover), AI v10 (squad.js
+  leaderTick early team swap + displace(): one man at a time moved to better cover 3-9 m away inside the ordered area, never forward),
+  limp v2 (limp_from_walk.py, run once on the git original GLB), UI v2 (10 px floors, brighter --t-2/--t-3, IBM Plex Mono = 'SMO Mono'
+  self-hosted, all canvas text in Barlow / SMO Cond, fonts preloaded in main.js), anim v14 (soldier.js GAIT_PHASE: gait changes keep
+  the foot phase; turnStepT: turning on the spot steps round), kit v5 (ua_kit_v5.py: UA uniforms A/B + helmet covers MultiCam - MM-14
+  pixels alias at the atlas's 3-4 mm/texel; refs 47th Mech Bde on Commons), faces v2 (faces_v2.py, UA + RU: brows / lips / stubble
+  painted from the head geometry - run on the git original), tape_lift.py (tape bands out of the sleeve cloth; run ONCE).
+  Perf: never call updateMatrixWorld(true) before getWorldPosition (it already updates the parents) - seatWorld was 7 % of a battle.
+  Wikimedia Commons API works from here with a generic User-Agent and a few seconds between requests (search + thumburl downloads).
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,
