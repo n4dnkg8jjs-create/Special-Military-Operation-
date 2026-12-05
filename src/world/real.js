@@ -1196,12 +1196,12 @@ const Real = {
     x.fillStyle = '#8b867a'; for (const [hx, hz, L, Dd, rot] of this.hallRects || []) { x.save(); x.translate((hx + o) * k, (hz + o) * k); x.rotate(-rot); x.fillRect(-L / 2 * k, -Dd / 2 * k, L * k, Dd * k); x.restore(); }
     x.fillStyle = '#2a2219'; for (const q of this.terrain.cuts) { x.beginPath(); q.pts.forEach((p, i) => i ? x.lineTo(...P(p)) : x.moveTo(...P(p))); x.closePath(); x.fill(); }
     x.strokeStyle = '#3a3128'; x.lineWidth = Math.max(1, 3 * k); for (const r of this.terrain.reliefs) if (r.type === 'ditch' && !r.soft) { x.beginPath(); r.pts.forEach((p, i) => i ? x.lineTo(...P(p)) : x.moveTo(...P(p))); x.stroke(); }
-    if (!this.osm.synthetic) { x.fillStyle = 'rgba(230,225,210,0.75)'; x.font = '9px sans-serif'; x.fillText('© OpenStreetMap', 4, 440 - 5); }
+    if (!this.osm.synthetic) { x.fillStyle = 'rgba(230,225,210,0.75)'; x.font = '600 9px "Barlow SC", sans-serif'; x.fillText('© OpenStreetMap', 4, 440 - 5); }
   },
   creditOverlay() {
     if (typeof document === 'undefined' || document.getElementById('osmCredit') || this.osm.synthetic) return;   /* (generated layouts are nobody's map data) */
     const d = document.createElement('div'); d.id = 'osmCredit'; d.textContent = OSM_CREDIT;
-    Object.assign(d.style, { position: 'fixed', left: '8px', bottom: '4px', zIndex: 15, font: '10px sans-serif', color: 'rgba(235,230,215,0.75)', textShadow: '0 1px 2px #000', pointerEvents: 'none' });
+    Object.assign(d.style, { position: 'fixed', left: '8px', bottom: '4px', zIndex: 15, font: '600 10px "Barlow SC", sans-serif', color: 'rgba(235,230,215,0.75)', textShadow: '0 1px 2px #000', pointerEvents: 'none' });
     document.body.appendChild(d);
     // the minimap's compass letter marks the top edge: on a map turned 180 deg that is real south
     const n = document.querySelector('.mm-n'); if (n && MAP.north) n.textContent = MAP.north[1] > 0 ? 'S' : 'N';

@@ -107,7 +107,7 @@ function atlas(town, names) {
   const poly = (pts, fill, stroke, lw) => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); } };
   const inset = (pts, cx, cy, k) => pts.map(([a, b]) => [cx + (a - cx) * k, cy + (b - cy) * k]);
   const holes = ([X, Y, W, H], n) => { for (let i = 0; i < n; i++) { const hx = X + W * (0.2 + rnd() * 0.6), hy = Y + H * (0.25 + rnd() * 0.55); x.fillStyle = '#c9c6bd'; x.beginPath(); x.arc(hx, hy, 3.2, 0, 7); x.fill(); x.fillStyle = '#141210'; x.beginPath(); x.arc(hx, hy, 1.8, 0, 7); x.fill(); x.fillStyle = 'rgba(110,60,30,0.35)'; x.fillRect(hx - 1, hy, 2, 6 + rnd() * 10); } };
-  const text = (s, cx, cy, maxW, px, col, weight = 'bold') => { x.fillStyle = col; let f = px; x.font = `${weight} ${f}px sans-serif`; while (x.measureText(s).width > maxW && f > 8) { f--; x.font = `${weight} ${f}px sans-serif`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, cx, cy); };
+  const text = (s, cx, cy, maxW, px, col, weight = 'bold') => { x.fillStyle = col; let f = px; x.font = `${weight} ${f}px "Barlow SC", sans-serif`; while (x.measureText(s).width > maxW && f > 8) { f--; x.font = `${weight} ${f}px "Barlow SC", sans-serif`; } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(s, cx, cy); };
   // plain / metal / concrete / rust
   grime(RECT.plain, 60, 0.05);
   { const [X, Y, W, H] = RECT.metal; x.fillStyle = '#d8dad6'; x.fillRect(X, Y, W, H); for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(120,70,35,${rnd() * 0.25})`; x.fillRect(X + rnd() * W, Y + rnd() * H, 1 + rnd() * 3, 4 + rnd() * 30); } grime(RECT.metal, 80, 0.12); }

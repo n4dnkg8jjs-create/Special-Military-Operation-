@@ -183,7 +183,7 @@ export class HUD {
         cls = u.routing ? 'rout' : /PINNED|SHAKEN|WAVERING/.test(st) ? 'warn' : /GARRISON|MOVING|CLEAR/.test(st) ? 'act' : '';
       } else {
         men = u.destroyed ? '×' : `${u.crew}`; hp = Math.max(0, u.hp / u.def.hp); am = u.ammoFrac(); mo = u.destroyed ? 0 : 1;
-        st = u.moraleState() + (u.passengers ? ' · LOADED' : '');
+        { const ms = u.moraleState(); st = ms === 'OPERATIONAL' ? (u.passengers ? 'LOADED' : 'READY') : ms + (u.passengers ? ' · LOADED' : ''); }   /* (the card has room for one word: 'OPERATIONAL · LOA...') */
         cls = /FIRE|IMMOB|DAMAGED|CREW/.test(st) ? 'warn' : '';
       }
       set(r.mn, 'textContent', men); set(r.st, 'textContent', st); set(r.st, 'className', 'st ' + cls);

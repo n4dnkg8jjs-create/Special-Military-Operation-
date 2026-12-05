@@ -18,6 +18,8 @@ const $ = id => document.getElementById(id);
 async function start(opts) {
   $('menu').classList.add('hidden'); $('loading').classList.remove('hidden');
   if ($('loadMap')) $('loadMap').textContent = `${MAPS[opts.map]?.name || 'Deploying'}${opts.campaign?.sectorName ? ' · ' + opts.campaign.sectorName : ''}`;
+  // (canvas-drawn text - street signs, minimap labels, markers - is drawn once into textures: the custom faces must be loaded first)
+  try { await Promise.race([Promise.all(['600 10px "Barlow SC"', '700 10px "Barlow SC"', '700 10px "SMO Cond"', '800 10px "SMO Cond"'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]); } catch { }
   const game = window.game = new Game(opts);
   try {
     await game.init((f, msg) => { window.__loadF = f; $('loadBar').style.width = `${Math.round(f * 100)}%`; $('loadText').textContent = msg; if ($('loadPct')) $('loadPct').textContent = `${Math.round(f * 100)}%`; });
@@ -232,7 +234,7 @@ function drawMapPreview(c, m) {
   x.strokeStyle = '#2f4a25'; x.lineWidth = 3; for (const [a, b, c2, d] of m.treelines || []) { x.beginPath(); x.moveTo(P(a), P(b)); x.lineTo(P(c2), P(d)); x.stroke(); }
   x.fillStyle = '#c9c4b5'; for (const [bx, bz, rot, mod, , dm] of m.buildings) { const L = mod * 3.2, D = dm * 3.2; x.save(); x.translate(P(bx), P(bz)); x.rotate(-rot); x.fillRect(-L / 2 * k, -D / 2 * k, Math.max(1.5, L * k), Math.max(1.5, D * k)); x.restore(); }
   for (const v of m.villages || []) { x.fillStyle = '#b8a98e'; const n = 14; for (let i = 0; i < n; i++) { const t = v.from + (v.to - v.from) * i / n; for (const sd of [-1, 1]) { const cx = v.street === 'x' ? t : (v.x0 + v.x1) / 2 + sd * 14, cz = v.street === 'x' ? (v.z0 + v.z1) / 2 + sd * 14 : t; x.fillRect(P(cx) - 1, P(cz) - 1, 2.2, 2.2); } } }
-  for (const ob of m.objectives) { x.fillStyle = '#dfe4d6'; x.beginPath(); x.arc(P(ob.x), P(ob.z), 4, 0, 7); x.fill(); x.fillStyle = '#111'; x.font = 'bold 7px sans-serif'; x.textAlign = 'center'; x.fillText(ob.id, P(ob.x), P(ob.z) + 2.5); }
+  for (const ob of m.objectives) { x.fillStyle = '#dfe4d6'; x.beginPath(); x.arc(P(ob.x), P(ob.z), 4, 0, 7); x.fill(); x.fillStyle = '#111'; x.font = '700 7px "SMO Cond", sans-serif'; x.textAlign = 'center'; x.fillText(ob.id, P(ob.x), P(ob.z) + 2.5); }
   x.fillStyle = 'rgba(92,178,230,.35)'; const z1 = m.deployZones.player; x.fillRect(P(z1.x0), P(z1.z0), (z1.x1 - z1.x0) * k, (z1.z1 - z1.z0) * k);
   x.fillStyle = 'rgba(234,90,75,.35)'; const z2 = m.deployZones.enemy; x.fillRect(P(z2.x0), P(z2.z0), (z2.x1 - z2.x0) * k, (z2.z1 - z2.z0) * k);
 }

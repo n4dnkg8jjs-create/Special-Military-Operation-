@@ -45,7 +45,7 @@ function glyphTexture() {
   x.fillStyle = '#f00'; x.fillRect(m - w, m - h, w * 2, h * 2);                                   // tab (r)
   x.strokeStyle = '#ff0'; x.lineWidth = 6; x.lineJoin = 'miter';                                  // white parts (r + g)
   x.beginPath(); x.moveTo(m, m - r); x.lineTo(m + r, m); x.lineTo(m, m + r); x.lineTo(m - r, m); x.closePath(); x.stroke();
-  x.fillStyle = '#ff0'; x.font = '800 38px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#ff0'; x.font = '800 38px "SMO Cond", "Barlow SC", "Arial Narrow", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText('?', m, m + 2);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
   return t;

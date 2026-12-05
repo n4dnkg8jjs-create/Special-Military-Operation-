@@ -26,7 +26,7 @@ const GLYPH = {
   atgmtruck: (x, y, w, h) => `<path d="M${x + w * 0.22} ${y + h * 0.82}L${x + w / 2} ${y + h * 0.12}L${x + w * 0.78} ${y + h * 0.82}"/>` + `<circle cx="${x + w * 0.34}" cy="${y + h * 1.02}" r="${h * 0.07}"/><circle cx="${x + w * 0.66}" cy="${y + h * 1.02}" r="${h * 0.07}"/>`,   // anti-armour, wheeled
   spg: (x, y, w, h) => `<circle class="fill" cx="${x + w / 2}" cy="${y + h * 0.36}" r="${Math.min(w, h) * 0.11}"/>` + `<rect x="${x + w * 0.24}" y="${y + h * 0.62}" width="${w * 0.52}" height="${h * 0.2}" rx="${h * 0.1}"/>`,   // SP artillery
   medevac: (x, y, w, h) => `<path d="M${x + w / 2} ${y + h * 0.16}v${h * 0.68}M${x + w * 0.3} ${y + h / 2}h${w * 0.4}" stroke-width="3.2"/>`,   // medical (casualty evacuation)
-  contact: (x, y, w, h) => `<text x="${x + w / 2}" y="${y + h * 0.84}" text-anchor="middle" font-size="${h * 1.05}" font-weight="800" fill="currentColor" stroke="none" font-family="sans-serif">?</text>`,   // unconfirmed contact
+  contact: (x, y, w, h) => `<text x="${x + w / 2}" y="${y + h * 0.84}" text-anchor="middle" font-size="${h * 1.05}" font-weight="800" fill="currentColor" stroke="none" font-family="SMO Cond, Barlow SC, sans-serif">?</text>`,   // unconfirmed contact
   fpv: (x, y, w, h) => `<path d="M${x + w * 0.16} ${y + h * 0.38}Q${x + w * 0.33} ${y + h * 0.78} ${x + w / 2} ${y + h * 0.5}Q${x + w * 0.67} ${y + h * 0.78} ${x + w * 0.84} ${y + h * 0.38}"/>`,   // UAS
 };
 

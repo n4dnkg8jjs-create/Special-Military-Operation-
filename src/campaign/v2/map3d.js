@@ -421,7 +421,7 @@ export class StrategicMap {
           for (const [col, wd] of [['rgba(25,20,14,0.85)', 4], [o === 'player' ? 'rgba(160,190,230,0.55)' : 'rgba(235,150,130,0.55)', 1.4]]) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); for (let j = 0; j <= n; j++) { const xx = x0 + (x1 - x0) * j / n, yo = (j % 2 ? -1 : 1) * cy * 0.018 + Math.sin(j * 1.7 + k) * cy * 0.01; j ? g.lineTo(xx, yy + yo) : g.moveTo(xx, yy + yo); } g.stroke(); } } }
       // grid lines + reference
       g.strokeStyle = 'rgba(240,236,220,0.16)'; g.lineWidth = 1.2; g.strokeRect(x + 0.5, y + 0.5, cx - 1, cy - 1);
-      g.fillStyle = 'rgba(240,236,220,0.34)'; g.font = `600 ${Math.round(cx * 0.065)}px "Barlow Condensed", "Arial Narrow", sans-serif`; g.fillText(C.gridRef(c.id), x + 5, y + cx * 0.075);
+      g.fillStyle = 'rgba(240,236,220,0.34)'; g.font = `600 ${Math.round(cx * 0.065)}px "SMO Cond", "Barlow SC", "Arial Narrow", sans-serif`; g.fillText(C.gridRef(c.id), x + 5, y + cx * 0.075);
       if (fading > 0) { g.fillStyle = `rgba(9,10,8,${0.8 * fading})`; g.fillRect(x, y, cx, cy); g.strokeStyle = `rgba(216,178,90,${0.9 * (1 - Math.abs(0.5 - fading) * 2)})`; g.lineWidth = 3; g.strokeRect(x + 2, y + 2, cx - 4, cy - 4); }
     }
     // supply sources and forward depots
