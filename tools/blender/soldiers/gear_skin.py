@@ -4,22 +4,24 @@ Owner: gear 'floats or clips'. Measured with skinpose.py (the outfit posed by th
 bones of its own, not to the cloth under it, so it slid off its spot as soon as the body bent - kneepads ~13 cm off the knee in
 a crouch, groin plate ~7 cm, side / front pouches and radio 4-6 cm (cloth poking through, or the piece standing off), the vest
 ~5 cm. Now, AAA-style 'skin transfer':
-  - SOFT pieces (vest / carrier, assault armour, arm armour, pouch rows, radio + its cable, unknown merged bits): each vertex takes exactly the blended weights of
+  - SOFT pieces (vest / carrier, assault armour, arm armour, pouch rows, radio + its cable, ): each vertex takes exactly the blended weights of
     the uniform-cloth point under it (closest point on the cloth of its own body region: torso / each arm / each leg)
   - RIGID pieces (kneepads - half rigid -, groin plate, packs): each connected piece takes ONE set of weights - the cloth weights
     under it averaged over the piece - so it rides on the body as a solid object instead of bending
-  - helmets, headsets, boots, gloves, hands, elbow pads, tapes (band_weights_v3.py) are left as they are
+  - helmets, headsets, boots, gloves, hands, elbow pads, tapes (band_weights_v3.py) and vertices of no known part are left as they are
+  - the _LOD1 outfits take each vertex's part from the nearest full-detail vertex (simplified positions match no part)
 Idempotent (weights depend only on positions and the cloth's weights). Usage: python3 gear_skin.py <glb> [<glb> ...]"""
 import os, sys, re, json, struct
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from skinpose import SkinGLB, nearest_tri
 from camo_tex import accessor
 
 CLOTH = ('mm14_camo', 'mm14_multicam_camo', 'emr_camo')
-SOFT = re.compile(r'^(vest|armor_assault|armor_arms|pouches_.*|radio_.*|\?)$')   # (pouch rows / belts and radio + cable are joined pieces spanning a body region)
+SOFT = re.compile(r'^(vest|armor_assault|armor_arms|pouches_.*|radio_.*)$')   # (pouch rows / belts and radio + cable are joined pieces spanning a body region)
 RIGID = re.compile(r'^(kneepads|armor_groin|backpack.*|sling_back.*)$')
 
 
@@ -38,14 +40,23 @@ def main():
             for p in me['primitives']:
                 for r in map(tuple, np.round(accessor(J, B, p['attributes']['POSITION']), 4)): own.setdefault(r, nm)
         uni = set(k for k, v in own.items() if v.startswith('body_'))
-        gj = np.array([grp(n) for n in S.jnames]); nj = len(S.jnames); done = set()
+        gj = np.array([grp(n) for n in S.jnames]); nj = len(S.jnames); done = set(); lod0 = {}
         for nm, me in S.meshes.items():
             if not re.match(r'^(assault_|crew_)?combo_\d+(_LOD1)?$', nm): continue
             cp = [S.prim(p) for p in me['primitives']]; off = np.cumsum([0] + [len(c[0]) for c in cp])
             P = np.concatenate([c[0] for c in cp]); Jn = np.concatenate([c[2] for c in cp]); W = np.concatenate([c[3] for c in cp])
             I = np.concatenate([c[4] + off[k] for k, c in enumerate(cp)])
-            keys = list(map(tuple, np.round(P, 4))); part = np.array([own.get(k, '?') for k in keys])
-            cloth = np.array([k in uni for k in keys]); It = I[cloth[I].all(1)]
+            keys = list(map(tuple, np.round(P, 4))); part = np.array([own.get(k, '?') for k in keys], dtype=object)
+            if nm.endswith('_LOD1'):
+                # simplified LOD: its vertices moved, so they take the part of the nearest full-detail vertex of the same outfit
+                # (by position they would all be '?' - and a trouser leg given torso weights shatters into shards when posed)
+                base = nm[:-5]; P0, part0 = lod0[base]; d_, i_ = cKDTree(P0).query(P)
+                part = np.where(d_ < 0.02, part0[i_], '?').astype(object)
+                cloth = np.array([str(x).startswith('body_') for x in part])
+            else:
+                cloth = np.array([k in uni for k in keys])
+                lod0[nm] = (P, part)
+            It = I[cloth[I].all(1)]
             vg = gj[Jn[np.arange(len(Jn)), W.argmax(1)]]; tg = vg[It[:, 0]]
             dense = np.zeros((len(P), nj)); np.add.at(dense, (np.repeat(np.arange(len(P)), 4), Jn.ravel()), W.ravel())
             soft = np.array([bool(SOFT.match(x)) for x in part]) & ~cloth; rigid = np.array([bool(RIGID.match(x)) for x in part]) & ~cloth
