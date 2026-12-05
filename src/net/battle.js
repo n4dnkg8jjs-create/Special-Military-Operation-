@@ -260,7 +260,7 @@ export function clientFrame(g, dt) {
   if (s.tk) { g.tickets = { player: s.tk[1], enemy: s.tk[0], max: s.tk[2] }; g.ticketDrain = { player: s.tk[4], enemy: s.tk[3] }; }   // host tickets, seen from the joiner's side
   s.o.forEach(([own, ctl, con], i) => { const o = g.objectives[i]; if (!o) return; const was = o.owner; o.owner = own === 'neutral' ? own : flip(own);
     if (was !== o.owner && g.phase !== 'deploy' && g._objInit) g.sfx(o.owner === 'player' ? 'radio' : 'ui_alert');   // (the joiner's own call-outs: the host's never come over)
-    o.control = -ctl; o.contested = !!con; o.ring?.material.color.set(o.owner === 'player' ? (o.contested ? 0xd8b25a : 0x8fb069) : o.owner === 'enemy' ? 0xc8483a : 0xb8b4a8); });
+    o.control = -ctl; o.contested = !!con; g.paintRing?.(o); });
   // squads born on the host after the manifest (bailed-out crews): built here, under the player's orders if they are ours
   for (const sm of s.ns || []) {
     if (g.netMap.has(sm.id)) continue;

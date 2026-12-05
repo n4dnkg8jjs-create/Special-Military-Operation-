@@ -594,18 +594,43 @@ export class Game {
   seen(side, u, from) { if (u.seenBy?.[side] != null && this.time - u.seenBy[side] < 4) return true; if (!from) return false; const p = u.type === 'vehicle' ? u.pos : (u._c ||= new THREE.Vector3()) && u.center(u._c); return Math.hypot(from.x - p.x, from.z - p.z) < 35; }
   // ---------------------------------------------------------------- objectives
   objectiveMarkers() {
+    // markers v3 (owner: "capture circles need a rework"): one ground-draped band per objective, drawn by a shader - a crisp
+    // edge line in the holder's colour with a soft tint fading inward, fine tick marks inside it, and an inner arc that fills
+    // clockwise from north with the control, in the colour of the side it favours; the edge pulses while contested.
+    // Draped over the ground / road / bridge height (polygon offset stronger than the roads', drawn after them: no flicker).
     this.objMeshes = this.objectives.map(o => {
-      const g = new THREE.Group();
-      // (bug hunt: a flat ring at y 0.12 flickered under the roads - pulled forward by their polygon offset - and sank into raised
-      // ground: now draped over the ground / road height, with a stronger offset than the roads, drawn after them)
-      const rg = new THREE.RingGeometry((o.r ?? TUNING.captureRadius) - 0.6, o.r ?? TUNING.captureRadius, 96, 1); rg.rotateX(-Math.PI / 2);
-      const P = rg.attributes.position, gh = this.city.groundHeight;
-      for (let i = 0; i < P.count; i++) { const x = o.x + P.getX(i), z = o.z + P.getZ(i); P.setY(i, Math.max(gh ? gh(x, z) : 0, 0.06) + 0.1); }
-      P.needsUpdate = true;
-      const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ color: 0x8fb069, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
-      ring.renderOrder = 5; g.add(ring);
-      g.position.set(o.x, 0, o.z); this.scene.add(g); o.ring = ring; return g;
+      const g = new THREE.Group(), R = o.r ?? TUNING.captureRadius;
+      const rg = new THREE.RingGeometry(R - 4.2, R + 0.4, 128, 3); rg.rotateX(-Math.PI / 2);
+      const P = rg.attributes.position, gh = this.city.groundHeight, L = new Float32Array(P.count * 2);
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); L[i * 2] = x; L[i * 2 + 1] = z; P.setY(i, Math.max(gh ? gh(o.x + x, o.z + z) : 0, 0.06) + 0.1); }
+      rg.setAttribute('loc', new THREE.BufferAttribute(L, 2)); P.needsUpdate = true;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { R: { value: R }, edge: { value: new THREE.Color(0xb8b4a8) }, prog: { value: new THREE.Color(0x8fb069) }, ctl: { value: 0 }, pulse: { value: 0 }, time: { value: 0 } },
+        vertexShader: `attribute vec2 loc; varying vec2 vL; void main(){ vL = loc; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform float R, ctl, pulse, time; uniform vec3 edge, prog; varying vec2 vL;
+          void main(){
+            float d = length(vL), aw = fwidth(d) * 1.2, ang = atan(vL.x, -vL.y) / 6.28318 + 0.5;   /* 0 at north, clockwise */
+            float ln = 1.0 - smoothstep(0.16 - aw, 0.16 + aw, abs(d - (R - 0.18)));
+            float fill = d < R ? exp(-(R - d) / 1.3) * 0.22 : 0.0;
+            float tk = (1.0 - smoothstep(0.0, aw * 2.0 + 0.004, abs(fract(ang * 48.0) - 0.5) - 0.47)) * step(R - 1.25, d) * step(d, R - 0.55);
+            float band = step(R - 2.35, d) * step(d, R - 1.75), on = step(ang, abs(ctl));
+            float pl = 0.75 + 0.25 * sin(time * 6.0) * pulse;
+            vec3 col = edge * (ln * 1.15 + fill + tk * 0.7) * pl + prog * band * on * 0.95;
+            float a = clamp(ln * 0.85 * pl + fill + tk * 0.35 + band * (on * 0.7 + 0.1), 0.0, 0.92);
+            if (a < 0.01) discard;
+            gl_FragColor = vec4(col / max(a, 0.001), a);
+          }`,
+        transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+      const ring = new THREE.Mesh(rg, mat); ring.renderOrder = 5; g.add(ring);
+      g.position.set(o.x, 0, o.z); this.scene.add(g); o.ring = ring; this.paintRing(o); return g;
     });
+  }
+  // the ring's colours from the objective's state (host and joiner alike)
+  paintRing(o) {
+    const U = o.ring?.material.uniforms; if (!U) return;
+    U.edge.value.set(o.owner === 'player' ? (o.contested ? 0xd8b25a : 0x8fb069) : o.owner === 'enemy' ? (o.contested ? 0xd8b25a : 0xc8483a) : 0xb8b4a8);
+    U.prog.value.set((o.control || 0) >= 0 ? 0x8fb069 : 0xc8483a); U.ctl.value = THREE.MathUtils.clamp((o.control || 0) / 100, -1, 1);
+    U.pulse.value = o.contested ? 1 : 0; U.time.value = this.time || 0;
   }
   updateObjectives(dt) {
     for (const o of this.objectives) {
@@ -632,7 +657,7 @@ export class Game {
         if (this.phase === 'capture' && this.objectives.every(q => q.captured)) { this.phase = 'hold'; this.hud?.alert(`${this.objectives.length > 2 ? 'All' : 'Both'} objectives taken — hold them to bleed the enemy dry`, 'good'); }
       } else if (o.owner !== 'neutral' && !o.contested) o.holdT = (o.holdT || 0) + dt;
       o.lostT = 0;   // legacy field (the old retake countdown); losing a point now costs tickets instead
-      o.ring.material.color.set(o.owner === 'player' ? (o.contested ? 0xd8b25a : 0x8fb069) : o.owner === 'enemy' ? 0xc8483a : 0xb8b4a8);
+      this.paintRing(o);
     }
   }
   checkEnd() {
