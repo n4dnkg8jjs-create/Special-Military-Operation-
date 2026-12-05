@@ -13,7 +13,7 @@ export const WEAPON_ASSET = { ak74m: 'ak74m', ak12: 'ak12', ak74o: 'ak74m_optic'
 const PISTOL_CLIP = { aim_stand: 'pistol_aim', fire_stand: 'pistol_fire', idle_rifle: 'pistol_idle', walk_rifle: 'pistol_walk', run_rifle: 'pistol_run', aim_crouch: 'pistol_crouch_aim', fire_crouch: 'pistol_fire', crouch_idle: 'pistol_crouch_aim', reload_stand: 'pistol_aim', reload_crouch: 'pistol_crouch_aim' };
 
 // One infantryman: visual (skinned MakeHuman mesh + gear + weapon), animation state machine and combat state.
-const CLIP_SPEED = { walk_rifle: 1.45, run_rifle: 3.9, crouch_walk: 1.0, prone_crawl: 0.45, high_crawl: 0.7, wounded_crawl: 0.3, limp_walk: 0.9, drag_wounded: 0.8 };
+const CLIP_SPEED = { walk_rifle: 1.45, run_rifle: 3.9, crouch_walk: 1.0, prone_crawl: 0.45, high_crawl: 0.7, wounded_crawl: 0.3, limp_walk: 0.92, drag_wounded: 0.8 };
 let SHARED = null, SHARED_EVENTS = {};
 const _dv = new THREE.Vector3();
 

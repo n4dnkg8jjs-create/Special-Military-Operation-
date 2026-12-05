@@ -6185,14 +6185,14 @@
     "notes": "CMU 136_09 walk crouched cycle (53, 39); ik err {'R': 7.164218939837045e-16, 'L': 0.005612531796269765, 'sole_lift': {'Left': 0.0012, 'Right': 0.0078}, 'foot_lock_corr': {'Left': 0.057, 'Right': 0.037}}"
    },
    "limp_walk": {
-    "duration_s": 1.333,
-    "frames": 41,
+    "duration_s": 1.767,
+    "frames": 54,
     "fps": 30,
     "loop": true,
-    "ground_speed_mps": 0.666,
+    "ground_speed_mps": 0.916,
     "direction": "forward (+Z)",
     "root_motion": false,
-    "notes": "CMU 77_19 limping (hurt right leg) cycle (0, 40); ik err {'R': 5.667848928154234e-16, 'L': 9.39188966358397e-16, 'sole_lift': {'Left': 0.0071, 'Right': 0.0093}, 'foot_lock_corr': {'Left': 0.046, 'Right': 0.023}}"
+    "notes": "limp v2 (limp_from_walk.py): walk_rifle with an antalgic gait - short stiff stance on the hurt right leg, pelvis hitch + circumduction on its swing, trunk dip over it, strides 0.8, cycle x1.3; soles kept on the walk's ground line"
    },
    "crouch_idle": {
     "duration_s": 4.0,
