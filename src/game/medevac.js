@@ -180,7 +180,7 @@ export class MedevacTruck extends Vehicle {
   }
   // ------------------------------------------------------------------ geometry helpers (world)
   node(n) { const o = this.model.getObjectByName(n); return o; }
-  wpos(n, out = V3()) { const o = this.node(n); this.root.updateMatrixWorld(true); return o ? o.getWorldPosition(out) : out.copy(this.pos); }
+  wpos(n, out = V3()) { const o = this.node(n); return o ? o.getWorldPosition(out) : out.copy(this.pos); }
   fwd(out = V3()) { return out.set(Math.sin(this.heading), 0, Math.cos(this.heading)); }
   left(out = V3()) { return out.set(Math.cos(this.heading), 0, -Math.sin(this.heading)); }   // model +X = the vehicle's left
   // medic i (1 or 2) exit / entry point beside his door (the clip's end root), facing away from the truck

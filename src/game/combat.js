@@ -12,6 +12,8 @@ const LA = new THREE.Vector3(), LB = new THREE.Vector3(), WC = new THREE.Vector3
 const _sc = new THREE.Vector3();   // (acquire: squad centre)
 const WIN_OUT = 0.3, WIN_COS = 0.17;   // window point past the facade (m); widest angle out of a window: ~80 deg off its normal
 const rf = (a, b) => a + Math.random() * (b - a);
+/* fragments that strike a man: Poisson draw (Knuth; capped - a man rarely takes more than a handful) */
+const poisson = l => { if (l <= 0) return 0; if (l > 12) return Math.min(8, Math.round(l)); const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= Math.random(); } while (p > L && k < 9); return Math.min(8, k - 1); };
 const TRACER = { RU: [0.62, 1.0, 0.34], UA: [1.0, 0.42, 0.14] }; // green-yellow / orange-red burning tracer compound
 
 export class Combat {
@@ -422,7 +424,7 @@ export class Combat {
     const g = this.g; let dmg, head = false;
     if (blast || W.type === 'blast') { dmg = rf(...(W.dmg || [40, 90])); if (t.stance === 'prone') dmg *= 0.6; if (t.armor?.plateCoverage > 0.5) dmg *= 0.8; }
     else {
-      const r = Math.random();
+      const r = W.r ?? Math.random();   /* (shrapnel: the part of him the fragment struck) */
       if (r < 0.06) { head = true; if (Math.random() < (t.armor?.helmetStop ?? TUNING.helmetStopChance) && W.type !== 'hmg' && W.type !== 'autocannon') { dmg = rf(8, 20); head = false; t.suppression = 100; } else if (W.type !== 'hmg' && W.type !== 'autocannon' && Math.random() < (TUNING.wound?.headGraze ?? 0)) { dmg = rf(45, 85); head = false; t.suppression = 100; } else dmg = 160; }   // v7: some head hits are grazes (face / neck / glancing): a bad wound, not death
       else if (r < 0.55) { // torso
         const A = t.armor || { plateCoverage: TUNING.plateCoverage, plateStop: TUNING.plateStopsRifle }; const stopP = W.type === 'rifle' || W.type === 'frag' ? A.plateStop * A.plateCoverage / 0.47 : W.type === 'mg' ? A.plateStop * A.plateCoverage / 0.47 * 0.65 : 0;
@@ -679,16 +681,8 @@ export class Combat {
         }
         s.suppression = Math.min(100, s.suppression + 60 * (1 - d / supR) * power);
         sq.underFireT = 0;
-        if (d > radius) {   // fragment zone
-          if (d > fragR) continue;
-          let p = 0.85 * Math.pow(radius / d, 1.5);
-          if (s.stance === 'prone') p *= 0.35; else if (s.stance === 'crouch') p *= 0.7;
-          if (s.inBuilding) p *= s.bld.house ? 0.3 : 0.06;   // brick/timber walls vs concrete panels
-          else if (s.pos.y < -0.8) p *= 0.12;                // down in a trench / foxhole: only what comes down from above
-          if (Math.random() >= p) continue;
-          if (!s.inBuilding && !this.los(at.x, at.y + 0.5, at.z, s.pos.x, 1, s.pos.z, null, null)) continue;   // a wall/wreck took it
-          const f = Math.pow(radius / d, 0.5);
-          this.hitSoldier(s, { type: 'frag', dmg: [30 * f, 130 * f] }, at, false, owner);
+        if (d > radius) {   // fragment zone: simulated fragments (fragHits)
+          if (d <= fragR) this.fragHits(s, at, d, radius, owner);
           continue;
         }
         let k = Math.pow(1 - d / radius, 1.4);
@@ -715,6 +709,36 @@ export class Combat {
     }
     if (!b && at.y < 3) g.city.damageFortAt?.(at.x, at.z, power, radius);   // dragon's teeth: big HE breaches the belt
     trenchBlast(g, at, power, owner);
+  }
+  // Shrapnel v1 - invisible simulated fragments. A burst throws N ~ 6.8 r^2 effective fragments (r = blast core radius: 82 mm
+  // ~430, 152 mm ~1500); a ground burst sprays them in a low band (0-29 deg up - the rest goes into the dirt or the sky), a
+  // burst up in the air all round. A man catches as many as his silhouette's share of that spray (Poisson: width x visible
+  // height / distance^2 - standing 0.5 x 1.75 m, crouched 1.15, prone 0.3 m high but broad, seen from above his whole length)
+  // and each one must reach the point of his body it strikes: a wall, a parapet, a trench lip or a wreck between the burst
+  // and THAT point stops it (a man behind a low wall is hit high only, one down in a trench only by what falls from above).
+  // Where it strikes picks the wound (head / torso under the plate / legs); its energy falls off with range (drag).
+  // Cost: one Poisson draw per man in range, one line test per fragment that would hit.
+  fragHits(s, at, d, radius, owner) {
+    const g = this.g, gy = g.city.groundHeight ? g.city.groundHeight(at.x, at.z) : 0, air = at.y - gy > 2.2;
+    const st = s.inside === 'ride' ? 'crouch' : s.stance, prone = st === 'prone';
+    const w = prone ? 0.9 : 0.5, hv = prone ? 0.3 : st === 'crouch' ? 1.15 : 1.75, L = prone ? 1.75 : 0.35;
+    const base = s.pos.y, dy = base + hv * 0.5 - at.y, r3 = Math.hypot(d, dy), N = 6.8 * radius * radius;
+    let lam;
+    if (air) { const el = Math.max(0, Math.atan2(-dy, d)); lam = N * (w * hv * Math.cos(el) + w * L * Math.sin(el)) / (4 * Math.PI * r3 * r3); }
+    else lam = N * w * hv / (Math.PI * d * d);                                     // (band 0.5 rad: N / (2 pi 0.5) per steradian)
+    const top = lam * (air ? 0 : 0.06);                                            // what goes up and comes down on him
+    if (s.inBuilding) lam *= s.bld.house ? 0.3 : 0.06;                             // brick / timber walls vs concrete panels
+    const E = Math.pow(radius / Math.max(d, radius), 0.5);                         // energy left (drag)
+    const hit = (hf, from) => {
+      const r = prone ? Math.random() : hf > 0.88 ? Math.random() * 0.06 : hf > 0.5 ? 0.06 + Math.random() * 0.49 : hf > 0.3 ? 0.55 + Math.random() * 0.23 : 0.78 + Math.random() * 0.22;
+      this.hitSoldier(s, { type: 'frag', dmg: [26 * E, 110 * E], r }, from, false, owner);
+    };
+    for (let n = poisson(lam); n-- > 0 && s.alive;) {
+      const hf = Math.random(), py = base + hf * hv;
+      if (!s.inBuilding && !this.los(at.x, at.y + 0.3, at.z, s.pos.x, py, s.pos.z, null, null, 'veg')) continue;   // stopped short of him
+      hit(hf, at);
+    }
+    if (!s.inBuilding && s.alive && !g.overheadCover?.(s.pos.x, s.pos.z)) for (let n = poisson(top); n-- > 0 && s.alive;) hit(0.5 + Math.random() * 0.5, s.pos.clone().setY(s.pos.y + 6));
   }
   damageBuilding(b, at, power) {
     const g = this.g;

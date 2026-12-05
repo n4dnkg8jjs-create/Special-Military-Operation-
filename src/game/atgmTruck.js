@@ -147,7 +147,7 @@ export class AtgmTruck extends Vehicle {
   }
   // ------------------------------------------------------------------ helpers (world)
   node(n) { return this.model.getObjectByName(n); }
-  wpos(n, out = V3()) { const o = this.node(n); this.root.updateMatrixWorld(true); return o ? o.getWorldPosition(out) : out.copy(this.pos); }
+  wpos(n, out = V3()) { const o = this.node(n); return o ? o.getWorldPosition(out) : out.copy(this.pos); }
   fwd(out = V3()) { return out.set(Math.sin(this.heading), 0, Math.cos(this.heading)); }
   left(out = V3()) { return out.set(Math.cos(this.heading), 0, -Math.sin(this.heading)); }
   groundY(x, z) { return this.game.city.groundHeight?.(x, z) ?? 0; }

@@ -225,7 +225,7 @@ export class Vehicle {
   seatCount() { return this.seats().length; }
   seatType(i) { return this.seats()[i % this.seatCount()].type; }
   seatWorld(i) {
-    const st = this.seats()[i % this.seatCount()]; this.root.updateMatrixWorld(true);
+    const st = this.seats()[i % this.seatCount()];   /* (getWorldPosition refreshes just the seat's parent chain: the whole hull tree per rider per call was ~7 % of the sim) */
     const pos = st.obj.getWorldPosition(new THREE.Vector3()), d = new THREE.Vector3(0, 0, 1).applyQuaternion(st.obj.getWorldQuaternion(new THREE.Quaternion()));
     return { pos, heading: Math.atan2(d.x, d.z) };
   }
