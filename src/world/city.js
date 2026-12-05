@@ -98,14 +98,24 @@ export class City {
   }
   // an object lying at (x, z) in any attitude (ry, rx, rz): lowered / raised so the lowest corner of its box rests on
   // the lowest ground under the box (sunk by `sink`), e.g. a turret blown off and lying on its side
-  restOn(obj, x, z, ry, rx = 0, rz = 0, sink = 0.05, sc = 1) {
+  restOn(obj, x, z, ry, rx = 0, rz = 0, sink = 0.05, sc = 1, q = 0) {
     // the model's own vertices (object frame, subsampled), not its box: a box corner hangs below a rounded shape
     const P = obj.userData.restPts ||= (() => { obj.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), out = [];
       obj.traverse(o => { if (!o.isMesh) return; m.multiplyMatrices(inv, o.matrixWorld); const pos = o.geometry.attributes.position, st = Math.max(1, Math.floor(pos.count / 600)); for (let i = 0; i < pos.count; i += st) { v.fromBufferAttribute(pos, i).applyMatrix4(m); out.push(v.x, v.y, v.z); } }); return out; })();
     const M = trs(x, 0, z, ry, sc, rx, rz), e = M.elements; let lo = 1e9, g = 1e9;
-    for (let i = 0; i < P.length; i += 3) { const px = P[i], py = P[i + 1], pz = P[i + 2], wy = e[1] * px + e[5] * py + e[9] * pz; if (wy < lo) lo = wy; }
+    /* q: the top q of the model's height carries nothing (a turret's roof cage, sights, antennas cannot hold it up: crushed into the soil) */
+    let y0 = 1e9, y1 = -1e9; if (q > 0) for (let i = 1; i < P.length; i += 3) { y0 = Math.min(y0, P[i]); y1 = Math.max(y1, P[i]); } const top = q > 0 ? y1 - q * (y1 - y0) : 1e9;
+    for (let i = 0; i < P.length; i += 3) { const px = P[i], py = P[i + 1], pz = P[i + 2], wy = e[1] * px + e[5] * py + e[9] * pz; if (wy < lo && py <= top) lo = wy; }
     for (let i = 0; i < P.length; i += 3) { const px = P[i], py = P[i + 1], pz = P[i + 2], wy = e[1] * px + e[5] * py + e[9] * pz; if (wy < lo + 0.25) g = Math.min(g, this.terrain.heightAt(e[0] * px + e[4] * py + e[8] * pz + x, e[2] * px + e[6] * py + e[10] * pz + z)); }
     e[13] = g - lo - sink; return M;
+  }
+  // (float pass) a heavy loose piece (a turret blown off) comes to rest the way that puts its centre lowest of the given
+  // attitudes [rx, rz] - on its roof or its flank, not balanced on a cage post, the barrel tip or its rear edge; `jit` m of
+  // randomness lets a near-equal attitude win now and then
+  restStable(obj, x, z, ry, cands, sink = 0.08, jit = 0.15, rnd = Math.random) {
+    const c = obj.userData.restC ||= new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()); let best = null;
+    for (const [rx, rz] of cands) { const M = this.restOn(obj, x, z, ry, rx, rz, sink, 1, 0.3), e = M.elements, h = e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13] + rnd() * jit; if (!best || h < best.h) best = { M, h }; }
+    return best.M;
   }
   // height range of the ground over a disc of radius r (centre + 8 around): crop clumps / low props are not set on
   // spoil berms, crater rims or bank slopes, where any one base height leaves part of them floating or buried

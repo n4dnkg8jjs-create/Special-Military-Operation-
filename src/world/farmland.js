@@ -710,7 +710,8 @@ export class Farmland extends City {
         else {   // turret blown off: lying upside down / on its side a few metres away
           const tc = t.turretC ||= (() => { const b = new THREE.Box3().setFromObject(t.turret), c = b.getCenter(new THREE.Vector3()); const g = new THREE.Group(); const inner = t.turret.clone(); inner.position.set(-c.x, -c.y, -c.z); g.add(inner); g.userData.h = (b.max.y - b.min.y) / 2; return g; })();
           const a = R() * 6.28, d = 4 + R() * 5, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d, flip = R() < 0.5;
-          if (this.terrain.cutSDF(tx, tz) > 3 && !onRoad(tx, tz, 1)) { add(k + '_to', tc, this.restOn(tc, tx, tz, R() * 6, flip ? Math.PI : (R() - .5) * 0.5, flip ? 0 : 1.2 + R() * 0.4, 0.08)); this.nav.circle(tx, tz, 1.6, BLOCK); }
+          if (this.terrain.cutSDF(tx, tz) > 3 && !onRoad(tx, tz, 1)) { /* (float pass: settles on its roof or flank - centre lowest - not balanced on a cage post or the barrel tip) */
+            add(k + '_to', tc, this.restStable(tc, tx, tz, R() * 6, [[Math.PI, 0], [Math.PI + 0.25, 0.1], [0, Math.PI / 2], [0, -Math.PI / 2], [0.2, Math.PI / 2 + 0.3], [(R() - .5) * 0.5, 0.35]], 0.08, flip ? 0.12 : 0.3, R)); this.nav.circle(tx, tz, 1.6, BLOCK); }
         }
       }
       this.nav.rect(x, z, 1.75, 3.7, ry, BLOCK, 0.2); this.solidAdd(x, z, 1.75, 3.7, ry, 'wreck');

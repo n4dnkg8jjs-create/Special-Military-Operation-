@@ -280,7 +280,7 @@ function ruinWrecks(w, WT, add) {
     if (t.turret && !off) add(k + '_t', t.turret, M.clone().multiply(new THREE.Matrix4().makeRotationY((R() - 0.5) * 1.6)));
     else if (t.turret && off === 2) { // turret blown off, lying upside down / on its side a few metres away
       const a = R() * TAU, d = 4 + R() * 4, tx = x + Math.cos(a) * d, tz = z + Math.sin(a) * d;
-      if (!w.net.hit(tx, tz, 2) && !w.overlapsBuilding(tx, tz, 2, 2, 0.5) && w.terrain.cutSDF(tx, tz) > 3) add(k + '_t', t.turret, w.restOn(t.turret, tx, tz, R() * TAU, R() < 0.5 ? Math.PI : Math.PI / 2 * (R() < 0.5 ? 1 : -1), 0, 0.15));
+      if (!w.net.hit(tx, tz, 2) && !w.overlapsBuilding(tx, tz, 2, 2, 0.5) && w.terrain.cutSDF(tx, tz) > 3) add(k + '_t', t.turret, w.restStable(t.turret, tx, tz, R() * TAU, [[Math.PI, 0], [Math.PI + 0.2, 0.15], [0, Math.PI / 2], [0, -Math.PI / 2], [Math.PI / 2, 0], [-Math.PI / 2, 0]], 0.15, 0.2, R));   /* (float pass: lowest centre wins - no turret standing on its gun or rear edge) */
     }
     w.nav.rect(x, z, 1.75, 3.7, ry, BLOCK, 0.2); w.solidAdd(x, z, 1.75, 3.7, ry, 'wreck'); w.nav.addOccluder(x, z, 1.6, 3.4, ry, 2.2, null);
     w.wreckSpots.push([x, z]); S.stats.wrecks++;
