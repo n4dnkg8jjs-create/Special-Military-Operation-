@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><title>flames</title>
+<style>html,body{margin:0;background:#333;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../../vendor/three/build/three.module.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+</head><body><script type="module">
+/* Dev sheet: a few fires (src/fx/flames.js) on a ground plane seen from ?pitches=deg,deg..  window.ready when drawn */
+import * as THREE from 'three';
+import { Flames } from '../../src/fx/flames.js';
+const q = new URLSearchParams(location.search), pitches = (q.get('pitches') || '8,35,65,85').split(',').map(Number);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.autoClear = false; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a3b3c);
+scene.add(new THREE.HemisphereLight(0xb8c4d0, 0x5a5348, 1.0));
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a4438, roughness: 1 })));
+const box = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 2), new THREE.MeshStandardMaterial({ color: 0x777066 })); box.position.set(4, 0.4, 0); scene.add(box);
+const fl = new Flames(scene, 64);
+fl.add(new THREE.Vector3(-4, 0, 0), 1.0); fl.add(new THREE.Vector3(0, 0, 0), 1.6); fl.add(new THREE.Vector3(4, 0.3, 0), 0.8); fl.add(new THREE.Vector3(8, 0, 0), 0.6, { kind: 1, n: 2 });
+const W = innerWidth / pitches.length, cam = new THREE.PerspectiveCamera(40, W / innerHeight, 0.3, 500);
+const t = +(q.get('t') || 3);
+r.clear();
+pitches.forEach((p, i) => {
+  const a = p * Math.PI / 180, d = 22; cam.position.set(2 + 0, Math.sin(a) * d + 1, Math.cos(a) * d); cam.lookAt(2, 1, 0); cam.updateMatrixWorld();
+  fl.update(0.016, t, cam.position, 0.002, [0.9, 0.35]);
+  r.setViewport(i * W, 0, W, innerHeight); r.setScissor(i * W, 0, W, innerHeight); r.setScissorTest(true); r.render(scene, cam);
+});
+window.ready = true;
+</script></body></html>

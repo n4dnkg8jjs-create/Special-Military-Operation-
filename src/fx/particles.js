@@ -208,7 +208,7 @@ export class FX {
     this.glow.additive = true;
     // billowing fire (additive, uses the puff atlas so flames have texture instead of soft blobs)
     this.fire = new System(scene, Math.round(1600 * mul), true, puffAtlas(), sunDir, true); this.fire.additive = true;
-    this.flames = new Flames(scene, quality === 'low' ? 96 : 256); this.time = 0; this._lp = new THREE.Vector3();
+    this.flames = new Flames(scene, quality === 'low' ? 160 : 480); this.time = 0; this._lp = new THREE.Vector3();
     this.later = [];   // delayed puffs (fragments striking the ground after a burst)
     this.lights = [];
     for (let i = 0; i < (quality === 'low' ? 2 : quality === 'medium' ? 3 : 4); i++) { const l = new THREE.PointLight(0xffb060, 0, 30, 2); l.castShadow = false; scene.add(l); this.lights.push({ l, t: 0, life: 0.1, i0: 0 }); }
@@ -450,7 +450,7 @@ export class FX {
       if (L.length || K.mesh.count) { K.mesh.count = L.length; K.mesh.instanceMatrix.clearUpdateRanges(); K.mesh.instanceMatrix.addUpdateRange(0, Math.max(1, L.length) * 16); K.mesh.instanceMatrix.needsUpdate = true; }
     }
     if (this.later.length) { const L = this.later; let w = 0; for (let i = 0; i < L.length; i++) { const d = L[i]; if ((d.t -= dt) > 0) L[w++] = d; else this.impact({ x: d.x, y: 0.03, z: d.z }, 'dirt', 0.8); } L.length = w; }
-    this.time += dt; this.flames.update(dt, this.time, camPos, this.scene.fog?.density); if (camPos) this.tracers.update(dt, camPos);
+    this.time += dt; this.flames.update(dt, this.time, camPos, this.scene.fog?.density, this.wind); if (camPos) this.tracers.update(dt, camPos);
     this.smoke.update(dt, camPos); this.glow.update(dt, null); this.fire.update(dt, null);
     this.onUpdate?.(dt);   // (world/treeDamage.js: leaves / wood fragments / falling tops)
   }
