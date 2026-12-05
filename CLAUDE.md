@@ -157,6 +157,13 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   (tools/blender/env/pile_panel_fix.py, run ONCE: collapse_pile_small's window panel leant on the slab stack, was floating).
   Floating rural chimneys: NOT reproduced on farmland / Robotyne / generated maps, near or with far LODs forced (the generated
   `rural` map has no houses) - needs the owner's photo / spot. Soldier kit (goggles / vest / boots) waits on reference photos.
+- Session 6d (on main): flames v3 (flames.js: wind lean, base glow sprite, nearest-first, cap 480), markers v3 (game.paintRing: shader
+  band, control arc), rails v7 (real.js prepRails: joined / resampled / relaxed OSM rails, pushed off roads; furniture, poles, dugouts
+  check railNear), float pass v1 (city.restStable / restOn `q`: blown-off turrets lie in their lowest-centre attitude, the top 30 % of
+  the turret (roof cage, sights) may sink - it cannot hold the turret up), net v12 (battle.js: EVERY event st() numbers must be in
+  STATE_EV + the length table ('br' was missing and froze world damage on the joiner); 'cs' section collapse; pushOver trees; riders
+  pinned to their hull in the hull frame; host death clip; squad rows carry carrier / building / cellar; joiner orderSmoke /
+  toggleCellar / deployMount reach the host; map fires re-seeded). tools/mp_sync.mjs 90 city: no desyncs.
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,
