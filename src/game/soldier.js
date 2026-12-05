@@ -10,6 +10,7 @@ import { tapeMaterial } from './tapeTex.js';
 
 export const WEAPON_ASSET = { ak74m: 'ak74m', ak12: 'ak12', ak74o: 'ak74m_optic', pkm: 'pkm', rpg7: 'rpg7', rpg22: 'rpg22', pm: 'pm' };
 // a crewman with a pistol uses the pistol clips when they exist, otherwise the rifle ones
+const GAIT_PHASE = { walk_rifle: 0.64, run_rifle: 0.81, crouch_walk: 0.36, limp_walk: 0.89, pistol_walk: 0.64, pistol_run: 0.81, drag_wounded: 0.96 };   // cycle phase with the right foot furthest forward (measured in soldier_anims.glb)
 const PISTOL_CLIP = { aim_stand: 'pistol_aim', fire_stand: 'pistol_fire', idle_rifle: 'pistol_idle', walk_rifle: 'pistol_walk', run_rifle: 'pistol_run', aim_crouch: 'pistol_crouch_aim', fire_crouch: 'pistol_fire', crouch_idle: 'pistol_crouch_aim', reload_stand: 'pistol_aim', reload_crouch: 'pistol_crouch_aim' };
 
 // One infantryman: visual (skinned MakeHuman mesh + gear + weapon), animation state machine and combat state.
@@ -322,6 +323,10 @@ export class Soldier {
     a.reset(); a.enabled = true; a.setEffectiveWeight(1);
     if (this.cur && fade > 0) a.crossFadeFrom(this.cur, fade, true); else if (this.cur) this.cur.stop();
     if (!/^(death)/.test(name)) a.time = loop ? Math.random() * (a.getClip().duration || 1) : 0;
+    /* gait change (walk <-> run <-> crouch walk <-> limp): the new cycle starts in step with the old one (same foot forward), not at a
+       random phase - the 0.3 s cross-fade of two random phases scissored the legs */
+    const pn = GAIT_PHASE[name], pc = GAIT_PHASE[this.curName];
+    if (loop && pn != null && pc != null && this.cur) { const dc = this.cur.getClip().duration || 1, dn = a.getClip().duration || 1; a.time = ((((this.cur.time / dc) - pc + pn) % 1 + 1) % 1) * dn; }
     a.play(); this.cur = a; this.curName = name;
     if (!fade && /^(hatch_exit|mount_)/.test(name)) this.mixer?.update(0);   // pose him in the hatch at once (no frame of the old pose, even when the anim LOD skips)
     // weapon follows the clip: off-hand while throwing, slung while dragging / wounded, dropped on death
@@ -417,6 +422,9 @@ export class Soldier {
     const sp = this.vel.length();
     const st = this.stance;
     let clip, ts = 1, alt = [];
+    /* turning on the spot (> ~1 rad/s): he steps round (a slow in-place gait cycle) instead of pivoting on frozen feet */
+    { let dh = this.prevHead == null ? 0 : (this.heading - this.prevHead) % 6.283185; if (dh > 3.14159) dh -= 6.283185; else if (dh < -3.14159) dh += 6.283185; this.prevHead = this.heading;
+      if (sp < 0.15 && dt > 0 && Math.abs(dh) > 1.0 * dt) this.turnStepT = 0.45; else if (this.turnStepT > 0) this.turnStepT -= dt; }
     // v5: getting down / up is a real move (prone_down / prone_up, ~0.9 s, the man holds still meanwhile) instead of a 0.3 s
     // cross-fade that swung the whole body about the hips through the ground; not for dives, wounded, riders, or a man who
     // flips stance again within 1.5 s (just the cross-fade then)
@@ -475,6 +483,7 @@ export class Soldier {
       if (!/^reload/.test(this.curName || '') || this.reloadSpan == null) { this.reloadSpan = this.reloadT; this.reloadEmpty = this.inMag <= 0; this.magDropped = false; }
       ts = THREE.MathUtils.clamp(clipDuration(clip, 2.6) / Math.max(0.5, this.reloadSpan), 0.6, 1.6);
     }
+    else if (this.turnStepT > 0 && st !== 'prone' && !this.ducking && !this.peek && (!this.inside || this.inBuilding)) { clip = st === 'crouch' ? 'crouch_walk' : 'walk_rifle'; ts = 0.6; alt = ['walk_rifle']; }
     else if (this.ducking) { if (st === 'prone') { clip = 'pinned_prone'; alt = ['prone_idle']; } else { clip = 'cover_duck'; alt = ['suppressed_cower', 'crouch_idle']; } }
     // v8: firing keeps the aim / peek clip; each round kicks the procedural recoil (soldierPose.js) in step with the real rate of fire
     // (the looping fire_* cycles ran at 7.5 Hz whatever was fired and cross-faded aim <-> fire every burst)
