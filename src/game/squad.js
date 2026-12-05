@@ -1052,8 +1052,49 @@ export class Squad {
     const men = this.effective.filter(s => !s.aboard && !s.cqb && !s.cellar && !s.cellarMove);
     const contact = this.underFireT < 5 || men.some(s => s.target);
     if (!contact || men.length < 3) { this.activeTeam = null; return; }
-    if (this.activeTeam == null || now > (this.teamSwapT ?? 0)) { this.activeTeam = this.activeTeam == null ? 0 : 1 - this.activeTeam; this.teamSwapT = now + 7 + Math.random() * 5; }
+    // the firing team is spent (most of it reloading, pinned or nearly dry): the leader calls the swap early (not within 3 s)
+    let swap = this.activeTeam == null || now > (this.teamSwapT ?? 0);
+    if (!swap && now > (this.teamSwap0 ?? 0) + 3) { const act = men.filter(s => s.idx % 2 === this.activeTeam);
+      swap = act.length > 0 && act.filter(s => s.reloadT > 0 || s.suppression > 75 || s.inMag < (s.weapon?.mag || 30) * 0.2).length / act.length > 0.5; }
+    if (swap) { this.activeTeam = this.activeTeam == null ? 0 : 1 - this.activeTeam; this.teamSwapT = now + 7 + Math.random() * 5; this.teamSwap0 = now; }
     this.faceThreat(men);
+    this.displace(men);
+  }
+  // AI v10 - the leader moves a man off a spot the enemy has found: a burst landed beside him, a mate was hit next to him, his
+  // cover no longer covers him from where the fire comes, or (the MG) he has fired from the same spot too long. One man at a time,
+  // from the resting fire team (the other keeps firing), to the best cover 3-9 m away INSIDE the ordered area (the line's width,
+  // a few metres deep, never further toward the enemy), crouched / crawling under fire.
+  displace(men) {
+    const g = this.game, now = g.time, O = this.order, nav = g.nav;
+    if (now < (this.dispT ?? 0)) return; this.dispT = now + 2.5;
+    for (const m of men) if (m.path && m.pathI < m.path.length) m.spotSince = null; else m.spotSince ??= now;   /* (how long he has been on this spot) */
+    if (!O || O.type !== 'move' || this.mounted || this.routing || this.building || this.trench || this.inCellar || this.activeTeam == null) return;
+    if (this.humanCmd() && now - (this.cmdT ?? -99) < 6) return;
+    const thr = this.threatPoint(); if (!thr) return;
+    const h = this.facedTo ?? O.facing ?? Math.atan2(thr[0] - O.x, thr[1] - O.z), right = [Math.cos(h), -Math.sin(h)], fwd = [Math.sin(h), Math.cos(h)], half = (O.width || 18) / 2 + 3;
+    const why = s => (now - (s.blastNearT ?? -99) < 6 ? 3 : 0) + (now - (s.mateHitT ?? -99) < 5 ? 2 : 0) + (s.suppression > 60 && nav.coverFrom(s.pos.x, s.pos.z, thr[0], thr[1]) < 0.5 ? 1.5 : 0)
+      + (s.weapon?.type === 'mg' && now - (s.spotSince ?? now) > 25 && now - (s.lastShotT ?? -99) < 3 ? 1 : 0);
+    let s = null, best = 0;
+    for (const m of men) {
+      if (m.idx % 2 === this.activeTeam && m.weapon?.type !== 'mg') continue;
+      if (m.inside || m.dragging || m.trenchSys || m.waitTeam || (m.path && m.pathI < m.path.length) || m.pathReq || (m.dispT ?? 0) > now || m.reloadT > 0) continue;
+      const w = why(m); if (w > best) { best = w; s = m; }
+    }
+    if (!s) return;
+    const tl = Math.hypot(thr[0] - s.pos.x, thr[1] - s.pos.z) || 1, W = this.wallAt(O.x, O.z); let pick = null, bs = 0.45;
+    for (let r = 3; r <= 9; r += 1.5) for (let a = 0; a < 14; a++) {
+      const x = s.pos.x + Math.cos(a / 14 * 6.283) * r, z = s.pos.z + Math.sin(a / 14 * 6.283) * r, rx = x - O.x, rz = z - O.z;
+      if (Math.abs(rx * right[0] + rz * right[1]) > half || Math.abs(rx * fwd[0] + rz * fwd[1]) > 7) continue;   // the ordered area
+      const adv = ((x - s.pos.x) * (thr[0] - s.pos.x) + (z - s.pos.z) * (thr[1] - s.pos.z)) / tl; if (adv > 1.5) continue;
+      const i = nav.idx(x, z); if (!nav.passable(i, 0.45) || (W && !W.on(x, z)) || !nav.lineFree(s.pos.x, s.pos.z, x, z, 0.4)) continue;
+      if (this.soldiers.some(o => o !== s && o.alive && Math.hypot(o.pos.x - x, o.pos.z - z) < 1.6)) continue;
+      const sc = nav.coverFrom(x, z, thr[0], thr[1]) + r * 0.015 - Math.max(0, adv) * 0.1;
+      if (sc > bs) { bs = sc; pick = [x, z]; }
+    }
+    s.dispT = now + 12;
+    if (!pick) return;
+    s.goal = pick; s.goalHeading = Math.atan2(thr[0] - pick[0], thr[1] - pick[1]); s.crawl = s.suppression > 40; s.coverT = now + 8; s.spotSince = null;
+    g.requestPath(s, s.pos.x, s.pos.z, pick[0], pick[1], 0.45, false, { threat: thr });
   }
   faceThreat(men) {
     const g = this.game, O = this.order;

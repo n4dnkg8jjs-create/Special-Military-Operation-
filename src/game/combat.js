@@ -422,6 +422,7 @@ export class Combat {
   hitSoldier(t, W, fromPos, blast = false, shooter = null) {
     if (!t.alive || t.state === 'dead') return;
     const g = this.g; let dmg, head = false;
+    for (const o of t.squad?.soldiers || []) if (o !== t && o.alive && Math.abs(o.pos.x - t.pos.x) < 3 && Math.abs(o.pos.z - t.pos.z) < 3) o.mateHitT = g.time;   /* (squad.displace) */
     if (blast || W.type === 'blast') { dmg = rf(...(W.dmg || [40, 90])); if (t.stance === 'prone') dmg *= 0.6; if (t.armor?.plateCoverage > 0.5) dmg *= 0.8; }
     else {
       const r = W.r ?? Math.random();   /* (shrapnel: the part of him the fragment struck) */
@@ -680,7 +681,7 @@ export class Combat {
           continue;
         }
         s.suppression = Math.min(100, s.suppression + 60 * (1 - d / supR) * power);
-        sq.underFireT = 0;
+        sq.underFireT = 0; if (d < radius * 1.8) s.blastNearT = g.time;   /* (squad.displace: the enemy has this spot) */
         if (d > radius) {   // fragment zone: simulated fragments (fragHits)
           if (d <= fragR) this.fragHits(s, at, d, radius, owner);
           continue;
