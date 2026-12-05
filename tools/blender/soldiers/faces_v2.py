@@ -94,13 +94,13 @@ def paint(old, pos, nor, eyes, name, P_head):
     # 2. skin tone: less orange and less saturated, the nose's red calmed, a little life (blotches, pores)
     L = (c @ [0.299, 0.587, 0.114])[:, None]
     red = (c[:, 0] - c[:, 1]) - np.median(c[~hair][:, 0] - c[~hair][:, 1])
-    w = np.clip(red / 25, 0, 1) * 0.7 * sst(0.035, 0.015, np.linalg.norm(p - nt, axis=1))      # (toward the skin's own colour at that brightness, not grey)
+    w = np.clip(red / 22, 0, 1) * 0.75 * sst(0.07, 0.035, np.linalg.norm(p - nt, axis=1))      # (toward the skin's own colour at that brightness, not grey)
     lm = skin_med @ [0.299, 0.587, 0.114]
     c = c + (skin_med[None] * (L / lm) - c) * w[:, None]
     c = L + (c - L) * 0.88
     c *= np.array([0.985, 1.0, 1.04])
     blot = vnoise3(p, 0.018, 3) - 0.5; pore = vnoise3(p, 0.0016, 4) - 0.5
-    c *= (1 + 0.05 * blot + 0.05 * pore)[:, None]
+    c *= (1 + 0.012 * blot + 0.03 * pore)[:, None]                  # (v3: blotches read as splotches at game size)
     c[:, 0] *= 1 + 0.03 * (vnoise3(p, 0.03, 5) - 0.5)
     sk = ~hair
     # 3. eye sockets: soft shadow round each eye, an upper-lid crease, a little darker under the eye
@@ -109,18 +109,30 @@ def paint(old, pos, nor, eyes, name, P_head):
         c *= (1 - 0.13 * sst(0.026, 0.012, d2) * sst(0.004, 0.011, d2) * front)[:, None]
         crease = np.exp(-((p[:, 1] - (e[1] + 0.0085 - 90 * (p[:, 0] - e[0]) ** 2)) / 0.0016) ** 2) * sst(0.019, 0.012, np.abs(p[:, 0] - e[0]))
         c *= (1 - 0.22 * crease * front)[:, None]
-    # 4. brows: arch from the nose bridge (u 0) out past the eye corner (u 1); strands run along it, sloping up at the head
-    for s in (-1, 1):
-        u = (s * x - 0.009) / 0.047
-        yb = ey + 0.0175 + 0.0045 * np.sin(np.pi * np.clip(u / 1.3, 0, 1)) - 0.006 * sst(0.75, 1.05, u)
-        th = 0.0062 - 0.0034 * np.clip(u, 0, 1)                         # half thickness: full head, thin tail
-        across = (y - yb) / th
-        body = sst(-0.08, 0.14, u) * sst(1.08, 0.9, u) * sst(1.35, 0.6, np.abs(across + 0.15 * (1 - np.clip(u, 0, 1))))
-        sl = (y - yb) - 0.35 * (1 - np.clip(u, 0, 1)) * (u * 0.047)      # (strands slope up at the head, lie flat along the tail)
-        strands = 0.7 + 0.55 * (vnoise3(np.stack([u * 0.047 * 0.25, sl, z * 0.3], 1), 0.0011, 6 + s) - 0.5)
-        a = np.clip(body * strands * 1.25, 0, 0.9) * (front > 0.25) * sk
-        col = hair_col * 0.78
-        c = c + (col - c) * a[:, None]
+    # 4. brows (v3, from portrait references): they lie ON the brow ridge just over the eye, start above the inner eye corner,
+    # are tallest at the head and taper to a thin tail that dips past the outer corner; edges soft (the upper one softer), density
+    # even - the hair shows only as a faint grain along the brow (strand noise came out as splotches at game size)
+    ridge = {}
+    for s_ in (-1, 1):
+        xs = np.arange(0.010, 0.064, 0.003); ry = []
+        for xx in xs:
+            m_ = (np.abs(s_ * (P_head[:, 0] - ec[0]) - xx) < 0.004) & (P_head[:, 1] > ey + 0.006) & (P_head[:, 1] < ey + 0.04) & (P_head[:, 2] > ez - 0.035)
+            ry.append(P_head[m_][np.argmax(P_head[m_][:, 2]), 1] if m_.sum() > 2 else np.nan)
+        ry = np.array(ry); ok_ = ~np.isnan(ry); ry = np.interp(xs, xs[ok_], ry[ok_]) if ok_.any() else np.full(len(xs), ey + 0.016)
+        ridge[s_] = (xs, ndi.gaussian_filter1d(ry, 1.5))
+    print('    brow ridge above the eye centre (mm):', np.round((ridge[1][1] - ey) * 1000, 1)[::3])
+    for s_ in (-1, 1):
+        u = (s_ * x - 0.012) / 0.050
+        uc = np.clip(u, 0, 1)
+        shift = np.clip(np.interp(s_ * x, *ridge[s_]) - (ey + 0.016), -0.003, 0.003)
+        lo = ey + 0.0100 + 0.0042 * np.sin(np.pi * np.clip(uc / 1.25, 0, 1)) - 0.0030 * sst(0.7, 1.0, uc) + shift
+        hi = ey + 0.0205 + 0.0012 * np.sin(np.pi * np.clip(uc / 1.2, 0, 1)) - 0.0085 * sst(0.45, 1.0, uc) + shift
+        inside = sst(lo - 0.0006, lo + 0.0006, y) * sst(hi + 0.0016, hi - 0.0012, y)
+        ends = sst(-0.04, 0.10, u) * sst(1.04, 0.92, u)
+        dens = 0.62 + 0.22 * sst(0.0, 0.25, u) - 0.12 * sst(0.75, 1.0, u)
+        grain = 1 + 0.12 * (vnoise3(np.stack([uc * 0.012, (y - lo) * 1.0, z * 0.2], 1), 0.0004, 6 + s_) - 0.5)
+        a = np.clip(inside * ends * dens * grain, 0, 0.85) * (front > 0.25) * sk
+        c = c + (hair_col * 0.72 - c) * a[:, None]
     # 5. lips + mouth line
     lip = sst(0.026, 0.017, ax) * (np.exp(-((y - (my + 0.0035)) / 0.0035) ** 2) + np.exp(-((y - (my - 0.0055)) / 0.0045) ** 2)) * front
     c *= (1 - np.clip(lip, 0, 1)[:, None] * np.array([0.03, 0.13, 0.12]))
@@ -133,9 +145,10 @@ def paint(old, pos, nor, eyes, name, P_head):
     chin = sst(my - 0.008, my - 0.014, y)
     under = sst(ey - 0.165, ey - 0.14, y)                               # (stops under the jaw, not down the neck)
     bm = np.clip(cheek * np.maximum(chin, 0.0) + moust + cheek * sst(0.026, 0.035, ax) * sst(my + 0.01, my - 0.005, y), 0, 1) * under * (1 - np.clip(lip * 1.4, 0, 1))
-    speck = np.clip((vnoise3(p, 0.0009, 9) - 0.35) * 2.2, 0, 1)
-    a = bm * bs * (0.55 + 0.45 * speck) * sk
-    c = c + (hair_col * 0.7 - c) * np.clip(a, 0, 0.85)[:, None]
+    grain = 1 + 0.15 * (vnoise3(p, 0.0005, 9) - 0.5)                  # (v3: an even shadow of the hair under the skin, faint grain)
+    a = bm * bs * grain * sk
+    tint = c * np.array([0.6, 0.62, 0.66]) * 0.55 + hair_col * 0.45
+    c = c + (tint - c) * np.clip(a, 0, 0.8)[:, None]
     out = full; out[ok] = c
     return np.clip(out, 0, 255)
 
@@ -159,7 +172,13 @@ def main():
         i = image_of(sk); o = old(i); H, W = o.shape[:2]
         pos, nor = raster(J, B, prims, H, W)
         Ph = np.concatenate([accessor(J, B, p['attributes']['POSITION']) for p in prims])
-        new[i] = paint(o, pos, nor, eyes, sk, Ph); srcimg[sk] = new[i]
+        new[i] = paint(o, pos, nor, eyes, sk, Ph); srcimg[sk] = ndi.gaussian_filter(new[i], (1.0, 1.0, 0))   # (atlas holds the face at half size: prefiltered, no aliasing)
+    # eyes (v3): the sclera was paper white - in a face it is an off-white a step darker than the skin's highlights, warm, and the
+    # iris edge soft
+    i = image_of('eye'); e = old(i).astype(float); lum = e @ [0.299, 0.587, 0.114]
+    scl = sst(150, 200, lum)[..., None]
+    e = e * (1 - scl) + e * scl * np.array([0.80, 0.76, 0.72])
+    new[i] = ndi.gaussian_filter(e, (0.6, 0.6, 0)); srcimg['eye'] = new[i]
     for am in [m for m in mats if m.startswith('soldier_atlas')]:
         i = image_of(am); new[i] = rebake(J, B, old(i), am, srcimg)
     data = {}
