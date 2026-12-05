@@ -482,13 +482,13 @@ export class MedevacTruck extends Vehicle {
           if (dd < 0.45 || m.force || (!s.path && !s.pathReq && dd < 1.6)) {
             s.pos.set(A.p.x, s.pos.y, A.p.z); s.heading = A.h; s.path = null; s.vel.set(0, 0, 0);
             if (m.swap.task === 'pulled') { m.task = 'seatDrv'; m.t = m.T = 0.01; m.pullEnd = null; this.door('door_FL', true, 6); break; }   /* (already out: the first medic was hit hauling him) */
-            m.task = 'pull'; m.t = 0; m.T = PULL.T; m.pull = null; s.netClip = 'walk_rifle'; s.netTs = 1e-3; this.door('door_FL', true, PULL.T + 6);
+            m.task = 'pull'; m.t = 0; m.T = PULL.T; m.pull = null; s.netClip = 'walk_rifle'; s.netTs = 1e-3; s.holdSlung = true; if (s.weaponObj && !s.dropped) s.weaponTo('back');   /* (both hands on the dead man: the rifle on its sling) */ this.door('door_FL', true, PULL.T + 6);
           } else if (!s.path && !s.pathReq) { s.goal = [A.p.x, A.p.z]; g.requestPath(s, s.pos.x, s.pos.z, A.p.x, A.p.z, 0.45); }
           break;
         }
         case 'pull':
           if (!m.swap) { this.goDoor(m); break; }
-          if (this.pullTick(m)) { m.task = 'seatDrv'; m.t = 0; m.T = 2.3; s.netClip = 'walk_rifle'; s.netTs = 1; }
+          if (this.pullTick(m)) { m.task = 'seatDrv'; m.t = 0; m.T = 2.3; s.netClip = 'walk_rifle'; s.netTs = 1; s.holdSlung = false; if (s.weaponObj && !s.dropped) s.weaponTo('R'); }
           break;
         case 'seatDrv': {   /* round the dead man's head to the driver's door (two legs of a walk, clear of the body) */
           const A = this.drvSpot(), E = m.pullEnd, k = Math.min(1, m.t / m.T);

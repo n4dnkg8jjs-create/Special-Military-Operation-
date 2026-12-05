@@ -331,7 +331,7 @@ export class Soldier {
         const rg = SHARED_EVENTS.fpv_pilot.rifle_ground; this.model.add(this.weaponObj); this.weaponObj.position.fromArray(rg.t); this.weaponObj.quaternion.fromArray(rg.q); this.wSock = 'ground'; this.slingUpdate();
         if (name !== 'fpv_pilot') this.weaponObj.position.set(-0.5, rg.t[1], -0.3);   // (beside and behind him: clear of the launcher in front)
       }
-      else this.weaponTo(this.launcherObj ? 'back' : /^throw_grenade/.test(name) ? 'L' : /^(drag_wounded|wounded_|being_dragged|treat_wounded|medevac_|mount_)/.test(name) || /^(atgm_|fpv_launch|fpv_pilot)/.test(asked) ? 'back' : 'R');   // (mount_*: slung while he climbs on, back in his hands at events.unsling - animate)
+      else this.weaponTo(this.launcherObj || this.holdSlung ? 'back' : /^throw_grenade/.test(name) ? 'L' : /^(drag_wounded|wounded_|being_dragged|treat_wounded|medevac_|mount_)/.test(name) || /^(atgm_|fpv_launch|fpv_pilot)/.test(asked) ? 'back' : 'R');   // (mount_*: slung while he climbs on, back in his hands at events.unsling - animate)
     }
   }
   // v7: the grenade in the right hand (weapon_socket) from the throw clip's pin pull to its release (events); combat.startThrow /

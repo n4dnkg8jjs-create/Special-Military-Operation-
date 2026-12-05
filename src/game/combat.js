@@ -114,6 +114,8 @@ export class Combat {
       return;
     }
     if (s.noRifle || s.supportClip) return;                          // busy on the launcher / drone controls
+    if (s.dragging || s.holdSlung || s.jumpT > 0 || s.hatchT > 0) return;   // busy: hauling a casualty / a body, climbing out (hands not on the rifle)
+    if ((s.crawl || s.legWound || s.stance === 'prone') && s.vel.lengthSq() > 0.04) return;   // crawling / hopping on a bad leg: moving under the walk test's 0.7 m/s, still no shooting on the move
     if (sq.holdFire && !(sq.order?.type === 'attack')) return;
     if (s.ducking && s.inside !== 'ride') return;                     // head down behind cover
     if (s.peek && s.peekAmt < 0.85) return;                          // still leaning out from the corner
@@ -164,7 +166,7 @@ export class Combat {
   }
   fireAtGround(s, dt) {
     const sq = s.squad, W = s.weapon;
-    if (s.noRifle || s.supportClip || s.ducking || s.inside === 'btr' || W.type === 'at' || s.reloadT > 0) return;
+    if (s.noRifle || s.supportClip || s.ducking || s.inside === 'btr' || W.type === 'at' || s.reloadT > 0 || s.dragging || s.holdSlung) return;
     const p = this.groundPoint(sq, s); if (!p) return;
     const d = Math.hypot(p.x - s.pos.x, p.z - s.pos.z); if (d > W.range * 1.3 || d < 4) return;
     if (s.inBuilding && !this.facesWindow(s, p.x, p.z)) return;     // the area is behind his facade
