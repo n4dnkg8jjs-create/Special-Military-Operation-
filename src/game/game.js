@@ -101,7 +101,9 @@ export class Game {
     if (net?.role === 'host') hostBattle(this, net.peer);
     if (net?.role === 'client') { const Z = DEPLOY_ZONES, a = Z.player; Z.player = Z.enemy; Z.enemy = a; for (const m of this.zoneMeshes || []) this.scene.remove(m); this.zoneMarkers(); }
     if (Q.has('autoplay')) this.autoDef = new AutoDefender(this);
-    // atmosphere: burning buildings & distant smoke columns
+    // atmosphere: burning buildings & distant smoke columns (seeded afresh here: deploy / net setup above draw a different
+    // number of randoms on the host and the joiner, which put the fires on different flats)
+    Math.random = mulberry(MAP.sizeM * 17 + 5);
     for (const [x, z, s] of MAP.smoulder) this.fx.emitter(new THREE.Vector3(x + (Math.random() - .5) * (MAP.kind === 'rural' ? 6 : 20), MAP.kind === 'rural' ? 6 : 14, z), 'smoulder', 2 * s);
     for (const [x, z, s] of MAP.plumes) this.fx.emitter(new THREE.Vector3(x, 10, z), 'plume', s);
     for (const b of this.city.buildings) for (const p of b.panels) if (p.state === 3 && p.floor > 1 && Math.random() < 0.08) this.fx.emitter(b.panelCenter(p, new THREE.Vector3()), 'fire', 0.8, undefined, { b, p });
@@ -201,6 +203,11 @@ export class Game {
     let best = [Math.min(Z.x1 - pad, Math.max(Z.x0 + pad, x)), Math.min(Z.z1 - pad, Math.max(Z.z0 + pad, z))], bd = Math.hypot(best[0] - x, best[1] - z);
     for (const a of A) { const d = Math.hypot(x - a.x, z - a.z) || 1, k = (a.r - pad) / d, q = [a.x + (x - a.x) * k, a.z + (z - a.z) * k], qd = Math.hypot(q[0] - x, q[1] - z); if (qd < bd) { bd = qd; best = q; } }
     return best;
+  }
+  // deploy phase: a squad mounts its carrier at once / gets off and stands 9 m behind it (M key; a versus joiner's order too)
+  deployToggleMount(sq, v, side = 'player') {
+    if (sq.mounted) { sq.dismount(); for (const s of sq.soldiers) { if (s.dmWait != null) sq.exitCarrier(s); s.jumpT = 0; s.path = null; s.goal = null; } const p = v.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(v.heading), 0, Math.cos(v.heading)), -9); this.deployPlace(sq, p.x, p.z, v.heading, side); }
+    else if (!v.passengers) sq.board(v, true);
   }
   deployPlace(u, x, z, facing, side = 'player') {
     [x, z] = this.inZone(x, z, side);

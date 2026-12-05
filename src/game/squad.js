@@ -778,6 +778,11 @@ export class Squad {
     this.inCellar = false; if (n && this.side === 'player') this.game.hud?.alert(`${this.name}: up from the cellar, back at the windows`);
     return n > 0;
   }
+  // a smoke grenade thrown at (x, z) by the first man not inside anything (the V key; a versus joiner's order too)
+  orderSmoke(x, z) {
+    if (this.mounted || (this.smokes ?? 2) <= 0) return false; const th = this.effective.find(s => !s.inside); if (!th) return false;
+    this.smokes = (this.smokes ?? 2) - 1; this.game.combat.throwSmoke(th, new THREE.Vector3(x, 0, z)); return true;
+  }
   toggleCellar() { if (!this.building?.house) return false; return this.soldiers.some(s => s.cellar || s.cellarMove?.down) ? this.fromCellar() : this.toCellar(); }
   cellarStep(s, dt) {
     const M = s.cellarMove; M.t += dt; const k = Math.max(0, Math.min(1, M.t / M.T));

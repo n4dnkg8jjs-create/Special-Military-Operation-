@@ -595,6 +595,7 @@ export class Soldier {
   }
   pickDeath(kind, info, wasDown, speed) {
     const has = n => !!SHARED?.clips[n], r = Math.random();
+    if (info?.clip && has(info.clip)) return info.clip;                     // (a net puppet: the host's own pick)
     if (wasDown && has('death_bleedout')) return 'death_bleedout';         // lying casualty: no standing-up death clip
     if (!has('death_fall_back')) return kind || pick(['death_front', 'death_back', 'death_crumple'], r);   // old clip set
     if (kind && kind !== 'death_crumple' && has(kind)) return kind;

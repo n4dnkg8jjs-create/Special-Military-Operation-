@@ -178,8 +178,7 @@ export class Input {
     if (o === 'mount' && g.phase === 'deploy') {
       for (const u of sel) { const sq = u.type === 'squad' ? u : u.passengers; const v = u.type === 'vehicle' ? u : u.carrier;
         if (!sq || !v) continue;
-        if (sq.mounted) { sq.dismount(); for (const s of sq.soldiers) { if (s.dmWait != null) sq.exitCarrier(s); s.jumpT = 0; s.path = null; s.goal = null; } const p = v.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(v.heading), 0, Math.cos(v.heading)), -9); g.deployPlace(sq, p.x, p.z, v.heading); }
-        else if (!v.passengers) sq.board(v, true); }
+        if (sq.netCmd) sq.netCmd('deployMount', v); else g.deployToggleMount(sq, v); }   /* (versus joiner: the host does it, the snapshots bring it back) */
       g.sfx('ui_click'); this.hud.updateInfo(); return;
     }
     if (o === 'mount') for (const u of sel) {
@@ -190,7 +189,8 @@ export class Input {
     if (o === 'smoke') for (const u of sel) if (u.type === 'squad' && !u.mounted) {
       if ((u.smokes ?? 2) <= 0) { g.hud.alert(`${u.name}: no smoke grenades left`); continue; }
       const m = this.lastMouse && this.groundAt(this.lastMouse[0], this.lastMouse[1]); const th = u.effective.find(s => !s.inside); if (!th || !m) continue;
-      u.smokes = (u.smokes ?? 2) - 1; g.combat.throwSmoke(th, m);
+      if (g.netClient) u.smokes = (u.smokes ?? 2) - 1;   /* (the host counts its own copy down too) */
+      u.orderSmoke(m.x, m.z);
     }
     // a targeting mode is cancelled by its own key/button again, by Esc, or by a right-click
     if ((o === 'fireground' || o === 'mortar' || o === 'artillery' || o === 'heli') && this.mode === o) { this.cancelMode(); g.sfx('ui_click'); this.hud.updateInfo(); return; }

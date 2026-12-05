@@ -22,7 +22,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const enc = a => (a && a.isVector3 ? { v: [r2(a.x), r2(a.y), r2(a.z)] } : Array.isArray(a) ? a.map(enc) : (a && typeof a === 'object') ? (Object.values(a).some(x => x && typeof x === 'object' && !x.isVector3 && !Array.isArray(x)) ? null : Object.fromEntries(Object.entries(a).map(([k, x]) => [k, enc(x)]))) : a);
 const dec = a => (a && a.v && a.v.length === 3 ? new THREE.Vector3(...a.v) : Array.isArray(a) ? a.map(dec) : (a && typeof a === 'object') ? Object.fromEntries(Object.entries(a).map(([k, x]) => [k, dec(x)])) : a);
 const flip = s => (s === 'player' ? 'enemy' : 'player');
-const STATE_EV = new Set(['bs', 'bg', 'rb', 'cr', 'ft', 'ck', 'tc']);
+const STATE_EV = new Set(['bs', 'bg', 'rb', 'cr', 'ft', 'ck', 'tc', 'br', 'cs']);   /* (every event st() numbers must be here: one missing held all later world damage back on the joiner) */
 const EV_CAP = 90, EV_BACKLOG = 192 * 1024;
 // which cosmetic events to keep when a tick has too many: blasts and gunfire over impacts / foley / lights
 const SFX_RANK = k => /explosion|shell|mortar|howitzer|tankgun|collapse|rpg|atgm/.test(k) ? 5 : /cannon|hmg|mg_|rifle|dmr|ac_/.test(k) ? 4 : /death|pain|shout|wounded|curse/.test(k) ? 3 : /whizz|ricochet|impact/.test(k) ? 1 : 2;
@@ -62,6 +62,9 @@ export function hostBattle(game, peer) {
   });
   const sr = C.spawnRubble.bind(C); C.spawnRubble = (x, z, s) => { st(['rb', r2(x), r2(z), s]); return sr(x, z, s); };
   const ac = C.addCrater.bind(C); C.addCrater = (x, z, s, cell) => { st(['cr', r2(x), r2(z), s]); return ac(x, z, s, cell); };
+  // a building section coming down (city.collapseSection, from combat on the host only): its rubble / dust / sounds inside
+  // are events of their own, as before; this brings the section itself (panels falling, slabs, rooms, nav) down on the joiner
+  if (C.collapseSection) { const cs = C.collapseSection.bind(C); C.collapseSection = (b, si, g) => { if (!b.collapsedSecs?.has(si)) st(['cs', C.buildings.indexOf(b), si]); return cs(b, si, g); }; }
   if (C.collapseBridge) { const cb = C.collapseBridge.bind(C); C.collapseBridge = i => { st(['br', i]); return cb(i); }; }   /* (bridges v1) */
   if (C.damageFortAt) { const df = C.damageFortAt.bind(C); C.damageFortAt = (x, z, p, r) => { const n = df(x, z, p, r); if (n) st(['ft', r2(x), r2(z), p, r]); return n; }; }
   // trees pushed over by a vehicle (world/treeDamage.js crush, from vehicle.update: the joiner runs no vehicle physics).
@@ -70,6 +73,7 @@ export function hostBattle(game, peer) {
   const TD = game.treeDamage;
   if (TD?.crush) { const sn = TD.snap.bind(TD), cr = nest(TD.crush.bind(TD)); let on = false;
     TD.crush = v => { on = true; try { return cr(v); } finally { on = false; } };
+    if (TD.pushOver) { const po = nest(TD.pushOver.bind(TD)); TD.pushOver = (v, x, z) => { on = true; try { return po(v, x, z); } finally { on = false; } }; }   /* (a hull stopped by a trunk it can fell) */
     TD.snap = (t, bx, bz, q, w) => { if (on) st(['tc', t, r2(bx), r2(bz)]); return sn(t, bx, bz, q, w); }; }
   // fences / benches / panels flattened by a vehicle (world/city.js crushCheck, host only): the fallen pose goes over
   if (C.crushCheck && C.setCrushMatrix) { const sc = C.setCrushMatrix.bind(C), cc = C.crushCheck.bind(C); let on = false;
@@ -133,7 +137,7 @@ function snapshot(g) {
       s.inside === 'ride' ? 1 : s.inside === 'btr' ? 2 : s.inside && typeof s.inside === 'object' ? 3 : 0, s.weaponKey, tp ? [r2(tp.x), r2(tp.z)] : 0,
       s.state === 'dead' ? (s.deathClip || 0) : (s.hatchT > 0 ? ['h', s.hatchClip, r2(s.hatchT)] : s.jumpT > 0 ? ['j', s.jumpClip, r2(s.jumpT)] : 0), s.seatType || 0,
       s.state !== 'dead' && s.curName ? [s.curName, r2(s.cur?.time || 0), r2(s.cur?.timeScale || 1)] : 0, s.kitObjs?.length ? s.kitObjs.map(o => (o.visible ? 1 : 0)).join('') : 0];
-  })]; });
+  }), q.carrier && !q.carrier.destroyed ? q.carrier.id : -1, q.building ? (q.building.house ? ['h', g.houses?.list.indexOf(q.building) ?? -1] : ['b', g.city.buildings.indexOf(q.building)]) : 0, q.inCellar ? 1 : 0]; });   /* (carrier, garrison, cellar: the joiner's cards and the M / G keys) */
   const v = g.vehicles.map(x => know(x) < 2 ? fogRow(g, x, know(x)) : [x.id, r2(x.pos.x), r2(x.pos.y || 0), r2(x.pos.z), r2(x.heading), r2(x.pitch || 0), r2(x.roll || 0), r2(x.turretYaw), r2(x.gunPitch), Math.round(x.hp), (x.destroyed ? 1 : 0) | (x.burning > 0 ? 2 : 0) | (x.abandoned ? 4 : 0), r2(x.doorK || 0), r2(x.speed), 2, x.lidAnim ? 1 : 0, x.spg ? [x.spg.k, x.spg.state] : 0, x._shots || 0, r2(x._shotK || 0), x.flyer ? 1 : 0]);
   const pr = g.combat.projectiles.filter(p => p.mesh).map(p => [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.target.x), r2(p.target.y), r2(p.target.z)]);
   // (not a host drone still in its launcher's hands: that is where the team is; d.look: a contact's reported spot, not the unit)
@@ -155,13 +159,14 @@ function applyCommand(game, byId, c) {
   const ref = x => (x && x.unit != null ? byId(x.unit) : x && x.hse != null ? game.houses?.list[x.hse] : x && x.bld != null ? game.city.buildings[x.bld] : x && x.trench != null ? game.city.trenchSystems?.[x.trench] : x);
   switch (c.m) {
     case 'set': if (['holdFire', 'run'].includes(c.k)) u[c.k] = c.v; else if (c.k === 'focus') { const t = c.v?.unit != null ? byId(c.v.unit) : null; u.focus = t && t.side !== u.side ? t : null; } else if (c.k === 'fireAt') u.fireAt = c.v ? { p: new THREE.Vector3(...c.v.p), until: game.time + 30 } : null; break;
+    case 'deployMount': { const v = ref(a[0]); if (game.phase === 'deploy' && u.type === 'squad' && v?.type === 'vehicle' && v.side === 'enemy' && !v.destroyed && (u.carrier === v || v.passengers === u || (!u.mounted && !v.passengers && (u.carrier == null || u.carrier.destroyed)))) game.deployToggleMount(u, v, 'enemy'); break; }
     case 'place': if (game.phase === 'deploy') game.deployPlace(u, a[0], a[1], a[2], 'enemy'); break;   // (no redeploying once the battle has started)
     default: if (CMDS.includes(c.m) && typeof u[c.m] === 'function') u[c.m](...a.map(ref));   // only the joiner's order methods, nothing else on the unit
   }
 }
 
 // ------------------------------------------------------------------------------------------------------ joiner
-const CMDS = ['orderMove', 'orderAttack', 'orderGarrison', 'orderMount', 'dismount', 'halt', 'orderTrench', 'orderClearTrench', 'orderEvacuate'];
+const CMDS = ['orderMove', 'orderAttack', 'orderGarrison', 'orderMount', 'dismount', 'halt', 'orderTrench', 'orderClearTrench', 'orderEvacuate', 'orderSmoke', 'toggleCellar'];
 export function clientBattle(game, peer) {
   const local = id => game.netMap.get(id);
   // build the units from the host's manifest (sides swapped: the joiner's own units are 'player' here)
@@ -191,6 +196,7 @@ export function clientBattle(game, peer) {
   const encArg = x => (x && (x.type === 'squad' || x.type === 'vehicle') ? { unit: x.netId } : x && x.house === true ? { hse: game.houses.list.indexOf(x) } : x && x.panels ? { bld: game.city.buildings.indexOf(x) } : x && x.slots && x.lines ? { trench: game.city.trenchSystems.indexOf(x) } : enc(x));
   const wire = u => {
     for (const m of CMDS) if (typeof u[m] === 'function') u[m] = (...a) => peer.send('cmd', { id: u.netId, m, a: a.map(encArg) });
+    u.netCmd = (m, ...a) => peer.send('cmd', { id: u.netId, m, a: a.map(encArg) });
     for (const k of ['holdFire', 'run', 'fireAt', 'focus']) { let val = u[k]; Object.defineProperty(u, k, { get: () => val, set: x => { val = x; peer.send('cmd', { id: u.netId, m: 'set', k, v: k === 'fireAt' ? (x ? { p: [x.p.x, x.p.y, x.p.z] } : null) : k === 'focus' ? (x?.netId != null ? { unit: x.netId } : null) : x }); }, configurable: true }); }
   };
   game.netWire = wire;   // (a medevac crew that bails out becomes an ordinary squad: wired then, clientFrame)
@@ -217,7 +223,7 @@ function rolesFor(sm) { const pool = { assault: ASSAULT_ROLES, crew: CREW_ROLES,
 function replay(g, list) {
   const S = g.netSync;
   for (let e of list) {
-    if (S && STATE_EV.has(e[0]) && typeof e[e.length - 1] === 'number' && e.length > { bs: 4, bg: 3, rb: 4, cr: 4, ft: 5, ck: 3, tc: 4 }[e[0]]) {
+    if (S && STATE_EV.has(e[0]) && typeof e[e.length - 1] === 'number' && e.length > { bs: 4, bg: 3, rb: 4, cr: 4, ft: 5, ck: 3, tc: 4, br: 2, cs: 3 }[e[0]]) {
       const q = e[e.length - 1];
       if (q <= S.have) continue;                                   // (had it: a resync overlaps what came normally)
       if (q > S.have + 1) { S.wait.set(q, e); g.netAsk(); continue; }   // a gap before it: hold it, ask for the missing ones
@@ -237,6 +243,10 @@ function applyEv(g, e) {
       else if (e[0] === 'bg') { const b = g.city.buildings[e[1]], p = b?.panels[e[2]]; if (p) b.setGone(p); }
       else if (e[0] === 'rb') g.city.spawnRubble(e[1], e[2], e[3]);
       else if (e[0] === 'cr') g.city.addCrater(e[1], e[2], e[3]);
+      else if (e[0] === 'cs') { const C = g.city, b = C.buildings[e[1]]; if (b && !b.collapsedSecs?.has(e[2])) {
+        /* the host's rubble, dust, sounds and casualties come as their own events / snapshots: only the section itself here */
+        const sr = C.spawnRubble; C.spawnRubble = () => {};
+        try { C.collapseSection(b, e[2], { fx: { collapseDust() {} }, sfx() {}, cam: g.cam, camDist: p => g.camDist(p), hud: g.hud, squads: [], combat: { hitSoldier() {} } }); } finally { C.spawnRubble = sr; } } }
       else if (e[0] === 'br') g.city.bridges?.collapse(e[1], null);   /* (the host's fx / sfx of it come as their own events) */
       else if (e[0] === 'ft') g.city.damageFortAt?.(e[1], e[2], e[3], e[4]);
       else if (e[0] === 'ck') { const it = g.city.crushables?.[e[1]]; if (it && !it.crushed) { it.crushed = true; g.city.setCrushMatrix(it, new THREE.Matrix4().fromArray(e[2])); } }
@@ -268,16 +278,19 @@ export function clientFrame(g, dt) {
     if (sq.side === 'player') { g.netWire?.(sq); g.playerUnits?.push(sq); g.hud?.rebuildCards?.(); }
   }
   const live = g._netSq = [];
-  for (const [id, morale, mounted, vis, men, cx, cz, age] of s.sq) {
+  for (const row of s.sq) { const [id, morale, mounted, vis, men, cx, cz, age] = row;
     const sq = g.netMap.get(id); if (!sq) continue;
     if (sq.side !== 'player') g.viewSet(sq, vis | 0, vis === 1 ? { x: cx, z: cz, t: s.t - (age || 0) } : null);
     if (vis < 2) { fogSquad(sq); continue; }   // not identified: nothing of it came (not animated, not drawn)
     sq.morale = morale; sq.mounted = !!mounted; live.push(sq);
+    { const r = row, car = r[5], bref = r[6]; const v = car != null && car >= 0 ? g.netMap.get(car) : null;   /* carrier / passengers, garrison, cellar as the host has them */
+      if (car !== undefined) { if (sq.carrier && sq.carrier !== v && sq.carrier.passengers === sq) sq.carrier.passengers = null; sq.carrier = v || null; if (v) { if (sq.mounted) v.passengers = sq; else if (v.passengers === sq) v.passengers = null; }
+        sq.building = bref ? (bref[0] === 'h' ? g.houses?.list[bref[1]] : g.city.buildings[bref[1]]) || null : null; sq.inCellar = !!r[7]; } }
     for (let i = 0; i < men.length; i++) {
       const so = sq.soldiers[i], m = men[i]; if (!so) continue;
       const [x, y, z, h, vx, vz, st, stt, f, ins, wk, tp, clip, seat] = m;
       if (!so._np || so.pos.distanceTo(so._np.set(x, y, z)) > 6 || so.pos.lengthSq() === 0) so.pos.set(x, y, z);
-      (so._np ||= new THREE.Vector3()).set(x, y, z); so._nh = h; so.vel.set(vx, 0, vz);
+      (so._np ||= new THREE.Vector3()).set(x, y, z); so._nh = h; so._rideNew = true; so.vel.set(vx, 0, vz);
       // (timers outlast one snapshot interval, 0.2 s over the relay; the clip itself comes from netClip)
       so.stance = STANCE[st] || 'stand'; so.firingT = f & 1 ? 0.25 : 0; so.groundAim = !!(f & 4); so.ducking = !!(f & 8); so.reloadT = f & 16 ? 0.5 : 0; so.throwT = f & 32 ? 0.5 : 0; so.legWound = !!(f & 128); so.hitT = f & 512 ? 0.3 : 0; so.inCab = !!(f & 1024); so.onBed = f & 2048 ? (so.onBed || true) : null; so.cellar = f & 4096 ? (so.cellar || true) : null;
       if (f & 2 && tp) { const t = so._nt ||= { pos: new THREE.Vector3(), type: 'squad' }; t.pos.set(tp[0], 0, tp[1]); so.target = t; } else so.target = null;
@@ -288,7 +301,7 @@ export function clientFrame(g, dt) {
       if (Array.isArray(nc)) { so.netClip = nc[0]; so.netClipT = nc[1]; so.netTs = nc[2]; } else so.netClip = null;
       if (kit && so.kitObjs && kit !== so._kit) { so._kit = kit; for (let ki = 0; ki < so.kitObjs.length; ki++) so.kitObjs[ki].visible = kit[ki] === '1'; }
       const state = STATE[stt] || 'ok';
-      if (state === 'dead' && so.state !== 'dead') so.die(null, {}); else if (state !== 'dead') so.state = state;
+      if (state === 'dead' && so.state !== 'dead') so.die(null, typeof clip === 'string' ? { clip } : {});   /* (the host's death clip, not a second random pick) */ else if (state !== 'dead') so.state = state;
     }
     if (sq.side !== 'player') fogSquad(sq);   // (identified: drawn - its men in a cellar not)
   }
@@ -347,10 +360,11 @@ function clientSmooth(g, dt) {
   // between snapshots (5 Hz over the relay, fewer while it is congested) the targets move on with the last known velocity
   // (dead reckoning, at most 0.7 s past the snapshot): men and vehicles glide instead of stepping from fix to fix
   const dr = g._snapAt && performance.now() - g._snapAt < 700 ? dt : 0;
-  for (const sq of g._netSq || []) for (const so of sq.soldiers) {
-    if (so._np) { if (dr && so.state !== 'dead' && so.inside !== 'ride') so._np.addScaledVector(so.vel, dr); so.pos.lerp(so._np, k); so.heading += Math.atan2(Math.sin(so._nh - so.heading), Math.cos(so._nh - so.heading)) * k; }
-    so.animate(dt, g.camDist(so.pos)); so.sync();
-  }
+  // a man riding on a hull: held at his place on it in the hull's frame (both from the same snapshot, before either is dead-
+  // reckoned on), so he moves with the smoothed vehicle - eased on his own he trailed a moving carrier by a snapshot interval
+  for (const sq of g._netSq || []) for (const so of sq.soldiers) if (so._rideNew) { so._rideNew = false; so._rv = null; let best = 7;
+      if (so.inside === 'ride' && so.state !== 'dead') for (const v of g.vehicles) { if (!v._np || v._hidden || v.destroyed) continue; const d = Math.hypot(v._np.x - so._np.x, v._np.z - so._np.z); if (d < best) { best = d; so._rv = v; } }
+      const v = so._rv; if (v) { const dx = so._np.x - v._np.x, dz = so._np.z - v._np.z, sh = Math.sin(v._nh), ch = Math.cos(v._nh); so._rel = [dx * sh + dz * ch, dx * ch - dz * sh, so._np.y - v._np.y, so._nh - v._nh]; } }
   for (const v of g.vehicles) {
     if (!v._np || v._hidden) continue;
     if (dr && !v.destroyed && v.speed) { v._np.x += Math.sin(v._nh) * v.speed * dr; v._np.z += Math.cos(v._nh) * v.speed * dr; }
@@ -358,5 +372,12 @@ function clientSmooth(g, dt) {
     v.sync(); if (!v.destroyed) v.fx?.(dt);
     // fire damage / wreck (vehicle.update does it on the host): the paint burns from the fire point, a tossed turret falls
     if (v.destroyed) v.updateWreck?.(dt); else if (v.burning > 0) v.burnLook?.(dt);
+  }
+  for (const sq of g._netSq || []) for (const so of sq.soldiers) {
+    const v = so._rv;
+    if (v && so.inside === 'ride' && so.state !== 'dead' && !v.destroyed) { const [f, r, dy, dh] = so._rel, sh = Math.sin(v.heading), ch = Math.cos(v.heading);
+      so.pos.set(v.pos.x + f * sh + r * ch, v.pos.y + dy, v.pos.z + f * ch - r * sh); so.heading = v.heading + dh; }
+    else if (so._np) { if (dr && so.state !== 'dead' && so.inside !== 'ride') so._np.addScaledVector(so.vel, dr); so.pos.lerp(so._np, k); so.heading += Math.atan2(Math.sin(so._nh - so.heading), Math.cos(so._nh - so.heading)) * k; }
+    so.animate(dt, g.camDist(so.pos)); so.sync();
   }
 }
