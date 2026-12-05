@@ -104,7 +104,7 @@ def accessor(J, B, i):
     a = J['accessors'][i]; bv = J['bufferViews'][a['bufferView']]; dt, sz = CT[a['componentType']]; n = NC[a['type']]
     st = bv.get('byteStride', 0); off = bv.get('byteOffset', 0) + a.get('byteOffset', 0)
     if st and st != sz * n:
-        arr = np.frombuffer(B, dtype='u1', count=st * a['count'], offset=off).reshape(a['count'], st)[:, :sz * n].copy().view(dt).reshape(a['count'], n)
+        arr = np.ndarray((a['count'], sz * n), 'u1', B, off, (st, 1)).copy().view(dt).reshape(a['count'], n)   # (the last element may end short of a full stride)
     else:
         arr = np.frombuffer(B, dtype=dt, count=a['count'] * n, offset=off).reshape(a['count'], n)
     arr = arr.astype(np.float64)
