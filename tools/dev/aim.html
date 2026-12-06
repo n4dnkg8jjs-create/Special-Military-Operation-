@@ -109,5 +109,5 @@ if (q.get('ray')) { const [x, y] = q.get('ray').split(',').map(Number), rc = new
   if (h) { const o = h.object, g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, out = { name: o.name, mat: Array.isArray(o.material) ? o.material[h.face.materialIndex]?.name : o.material.name, d: h.distance, bones: [] };
     for (const k of [h.face.a, h.face.b, h.face.c]) if (si) for (let c = 0; c < 4; c++) if (sw.getComponent(k, c) > 0.05) out.bones.push(o.skeleton.bones[si.getComponent(k, c)].name + ':' + sw.getComponent(k, c).toFixed(2));
     out.uv = g.attributes.uv ? [g.attributes.uv.getX(h.face.a), g.attributes.uv.getY(h.face.a)] : null; out.pos = [g.attributes.position.getX(h.face.a), g.attributes.position.getY(h.face.a), g.attributes.position.getZ(h.face.a)].map(v => +v.toFixed(3)); info.push(out); } }
-window.__info = info; window.__done = true;
+window.__info = q.get("dims") ? assets.gltf.soldier_ua.scene.userData.gearDims : info; window.__done = true;
 </script></body></html>

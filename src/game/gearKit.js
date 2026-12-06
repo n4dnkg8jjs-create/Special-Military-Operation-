@@ -113,10 +113,11 @@ class Kit {
   }
   // the top of a real (mag v2) AK magazine standing lips-down in a pouch: floorplate centre at (x, y, z), its end of the body
   // leaning `lean` deg outward; only the part above cutY is kept (the rest is inside the pouch)
-  magTop(x, y, z, cutY, lean = 3) {
+  magTop(x, y, z, cutY, lean = 3, turn = 0) {
     const g = magGeometry(0).clone(), L = 0.215, R = 0.34, a = 5 + L / R * 180 / Math.PI;
     g.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI));
     g.applyMatrix4(new THREE.Matrix4().makeRotationX((lean - a) * Math.PI / 180));
+    if (turn) g.applyMatrix4(new THREE.Matrix4().makeRotationY(turn));   /* (turned: the broad side to the body) */
     const P = g.attributes.position; let my = -Infinity; for (let i = 0; i < P.count; i++) my = Math.max(my, P.getY(i));
     const c = new THREE.Vector3(); let n = 0;
     for (let i = 0; i < P.count; i++) if (P.getY(i) > my - 0.012) { c.x += P.getX(i); c.y += P.getY(i); c.z += P.getZ(i); n++; }
@@ -150,11 +151,12 @@ function magPouch(k, W, H, D) {
   k.box(0, bh / 2, D / 2, W, bh, D, 0.008, 'cam', { bulge: 0.003 });
   k.web(0, bh * 0.62, D + 0.001, W - 0.004, 0.022);                                     // elastic band round the front
   k.box(0, bh * 0.62, D / 2, W + 0.002, 0.022, D + 0.002, 0.004, 'coyote', { seg: 1 });
-  for (const s of [-1, 1]) {
-    const x = s * W * 0.24;
-    // AK magazines stand lips-down: the curved lower body and the floorplate stand out of the open top
-    const top = bh + 0.026;
-    k.magTop(x, top, D * 0.5, bh - 0.014);
+  {
+    // one AK magazine, lips down, its broad ribbed side against the carrier (the pouch is 75 x ~50 mm: a single mag pouch - v8
+    // stood two mags edge-on, pointing out of the chest = 'mags are sideways'); the curved lower body and the floorplate stand
+    // out of the open top
+    const x = 0, top = bh + 0.026;
+    k.magTop(x, top, D * 0.5, bh - 0.014, 3, Math.PI / 2);
     // bungee over the floorplate, front to back, and the pull tab hanging at the front
     const zc = D * 0.5;
     k.cord([[x, top + 0.0012, zc - 0.031], [x, top + 0.0019, zc], [x, top + 0.0012, zc + 0.028], [x, top - 0.011, zc + 0.038], [x, bh - 0.004, D + 0.004]], 0.0017, 'black');
@@ -286,5 +288,5 @@ export function rebuildGear(gltf) {
     let n = o; while (n && !/^(assault_)?combo_\d+$/.test(n.name)) n = n.parent;
     if (n && o.geometry.index && !o.geometry.userData.gearV8) splice(o, groups, rnd);
   });
-  scene.userData.gearV8ms = Math.round(performance.now() - t0);
+  scene.userData.gearV8ms = Math.round(performance.now() - t0); scene.userData.gearDims = groups.map(g => [g.type, +g.f.W.toFixed(3), +g.f.H.toFixed(3), +g.f.D.toFixed(3), +g.f.c.y.toFixed(2)]);
 }
