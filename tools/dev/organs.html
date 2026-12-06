@@ -7,20 +7,21 @@
 <body><div id="l"></div><script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { goreKit, stump } from '/src/fx/gore.js';
+import { goreKit, stump, organ, Rope } from '/src/fx/gore.js';
 const q = new URLSearchParams(location.search), W = +q.get('w') || 1600, H = +q.get('h') || 900, one = q.has('cell') ? +q.get('cell') : -1;
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
 r.shadowMap.enabled = true; r.setScissorTest(true); document.body.appendChild(r.domElement);
+const drop = (type, h) => { const r = new Rope(type, new THREE.Vector3(0, h, 0), new THREE.Vector3(0.4, 0, 0.25)); for (let i = 0; i < 300; i++) r.step(1 / 60); r.build(); return r.mesh; };
 const K = goreKit(), pm = new THREE.PMREMGenerator(r), env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 const cells = [
   ['torn stump (thigh, 8 cm)', () => { const g = stump(0.082); g.rotation.x = -0.55; return g; }, 0.32, 0.5],
   ['torn stump, side', () => { const g = stump(0.082); g.rotation.z = 1.2; g.rotation.y = 0.5; return g; }, 0.3, 0.25],
-  ['small bowel', () => new THREE.Mesh(K.bowel[0], K.gut), 0.42, 0.7],
-  ['colon (haustra, taenia)', () => new THREE.Mesh(K.colonGeo, K.colon), 0.38, 0.6],
-  ['liver lobe', () => new THREE.Mesh(K.liverGeo, K.liver), 0.26, 0.6],
-  ['lung', () => new THREE.Mesh(K.lungGeo, K.lung), 0.22, 0.6],
-  ['kidney', () => new THREE.Mesh(K.kidneyGeo, K.kidney), 0.17, 0.6],
-  ['torn muscle / fat chunks', () => { const g = new THREE.Group(); K.chunks.forEach((c, i) => { const m = new THREE.Mesh(c, [K.muscle, K.fat]); m.position.set((i % 2 - 0.5) * 0.08, 0, ((i >> 1) - 0.5) * 0.07); m.rotation.y = i; g.add(m); }); return g; }, 0.2, 0.7],
+  ['small bowel (rope sim, dropped 40 cm)', () => drop('bowel', 0.4), 0.42, 0.75],
+  ['colon (rope sim: haustra, taenia)', () => drop('colon', 0.3), 0.38, 0.7],
+  ['liver lobe (torn face right)', () => organ('liver'), 0.26, 0.55],
+  ['lung lobe (spongy torn face)', () => { const m = organ('lung'); m.rotation.y = 2.4; return m; }, 0.22, 0.55],
+  ['kidney (hilum: vein, artery, ureter; fat)', () => { const g = organ('kidney'); g.rotation.y = -2.2; return g; }, 0.17, 0.6],
+  ['torn muscle / fat chunks', () => { const g = new THREE.Group(); [0, 1, 2, 3].forEach(i => { const m = organ('chunk', i); m.position.set((i % 2 - 0.5) * 0.08, 0, ((i >> 1) - 0.5) * 0.07); m.rotation.y = i; g.add(m); }); return g; }, 0.2, 0.7],
 ];
 const list = one >= 0 ? [cells[one]] : cells, cols = one >= 0 ? 1 : 4, rows = Math.ceil(list.length / cols), cw = W / cols, ch = H / rows, L = document.getElementById('l');
 list.forEach(([name, make, dist, pitch], i) => {

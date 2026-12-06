@@ -207,6 +207,13 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   lobed muscle cross-section + fat ring + ragged soaked sleeve + splintered bone / marrow); tools/dev/organs.html = studio sheet of
   every organ (`?cell=N`), render with VW/VH env on pvgame.mjs; goretest.mjs: ORGANS=1 forces an evisceration, T = sim seconds,
   close-ups <out>_<k>_{body,stump,limb,organ,spread}.jpg (camera placed directly: the RTS camera's near plane is 0.5 m).
+  Gore v3 (organs): gore.js Rope = intestine as verlet rope (segment + loose bend target = mesentery curl so it coils, no
+  self-passing, torso capsule from Hips->Spine1, ground friction; tube rebuilt on a Catmull-Rom with parallel-transport frames),
+  the small bowel tied to bellyWound() (stump flesh / fat / ragged cloth on the Spine bone, facing the burst) so loops spill out of
+  a torn uniform and follow the body; organ(kind) = liver wedge / lung lobe with torn faces (twoSided groups), bean kidney with
+  hilum vessels + fat; soft organs: no bounce, landing wobble (scale along the near-vertical axis), slump baked at rest; tri() =
+  triplanar map + whiteout normal map (no UV seams) on organ bodies. city.decalTop(): crater decal cards (now 3.5 cm above the
+  highest ground under them, was 6-9 cm and swallowed anything lying in a crater) - gore pieces rest on them.
   city.clearPlants(x, z, r): grass clumps zeroed inside a new crater. Gear: armor_groin is half-rigid now (gear_skin.py, like the
   kneepads); a cloth 'tuck' under the vest was tried and measured no better (dropped). Remaining gear clipping per gearclip is mostly
   ARMS through the front / side pouches and the groin flap in aim_crouch / aim_stand / run_rifle = pose work, not weights.

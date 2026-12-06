@@ -1307,6 +1307,8 @@ export class City {
       for (const [meshes, idx] of P.parts) for (let i = 0; i < idx.length; i++) if (hit.has(idx[i])) for (const m of meshes) if (m.isInstancedMesh) { m.setMatrixAt(i, Z); m.instanceMatrix.needsUpdate = true; }
     }
   }
+  // top of a crater decal card at (x, z) (pieces lying in a crater rest on it, not under it), or -Infinity
+  decalTop(x, z) { let t = -Infinity; for (const [cx, cz, r, y] of this.craterCards || []) if ((x - cx) ** 2 + (z - cz) ** 2 < r * r && y > t) t = y; return t; }
   addCrater(x, z, size, cell = null) {
     if (!this.craterMesh) { (this.pendingCraters ||= []).push([x, z, size, cell]); return; }
     this.clearPlants(x, z, size * 0.5);
@@ -1325,7 +1327,8 @@ export class City {
     const r = Math.random(), rural = MAP.kind === 'rural';
     if (cell == null) cell = size < 3.2 ? (r < 0.75 ? 2 : rural ? 3 : 0) : size > 7 ? (r < 0.45 ? 0 : rural ? 3 : 1) : (r < 0.3 ? 0 : r < 0.6 ? 1 : rural ? 3 : 2);
     const i = c.count++;
-    c.setMatrixAt(i, trs(x, y0 + 0.06 + (i % 64) * 0.0005, z, Math.random() * 6.28, size * (c.userData.atlas ? 1.25 : 1))); c.instanceMatrix.needsUpdate = true;
+    const yc = y0 + 0.035 + (i % 64) * 0.0003; (this.craterCards ||= []).push([x, z, size * (c.userData.atlas ? 1.25 : 1) * 0.42, yc]);
+    c.setMatrixAt(i, trs(x, yc, z, Math.random() * 6.28, size * (c.userData.atlas ? 1.25 : 1))); c.instanceMatrix.needsUpdate = true;
     const ac = c.geometry.attributes.aCell; ac.setX(i, cell); ac.needsUpdate = true;
   }
   // distant city silhouette beyond the playable area
