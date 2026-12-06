@@ -7,6 +7,7 @@ import { DamageSkin, damageTick } from './soldierDamage.js';
 import { poseInit, poseTick, poseDeath } from './soldierPose.js';   // v8: per-shot recoil, support-hand IK, death perturbation
 import { swayInit, swayPre, swayPost } from './weaponSway.js';   // v9 sway: held-weapon inertia (turn lag, start / stop, gait bob)
 import { tapeMaterial } from './tapeTex.js';
+import { rebuildMags } from './magazine.js';   // mag v2: clean curved AK magazines
 
 export const WEAPON_ASSET = { ak74m: 'ak74m', ak12: 'ak12', ak74o: 'ak74m_optic', pkm: 'pkm', rpg7: 'rpg7', rpg22: 'rpg22', pm: 'pm' };
 // a crewman with a pistol uses the pistol clips when they exist, otherwise the rifle ones
@@ -27,6 +28,7 @@ export function prepareSoldierAssets(assets) {
   const mc = man.soldier_anims?.clips || man.clips || {};
   for (const [k, v] of Object.entries(mc)) if (v && v.ground_speed_mps > 0) CLIP_SPEED[k] = v.ground_speed_mps;
   SHARED_EVENTS = Object.fromEntries(Object.entries(mc).map(([k, v]) => [k, v.events || {}]));
+  for (const k of ['ak74m', 'ak74m_optic', 'ak12']) rebuildMags(assets.gltf[k]?.scene, k);
   SHARED = { clips, manifest: man, assets };
 }
 

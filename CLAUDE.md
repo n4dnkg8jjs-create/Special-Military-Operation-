@@ -266,3 +266,6 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   random-searches GRIP against CPU-skinned hand vertices vs the handguard section (`loc=` local, `kw=` wrap weight).
   tools/blender/soldiers/strip_rifle_strap.py (applied): the taut sling modelled along the left side of every rifle collapsed (the
   support arm cut through it); slung rifles keep the runtime shoulder strap.
+- Mag v2 (src/game/magazine.js, rebuildMags() from prepareSoldierAssets): the AK 'magazine' / 'magazine_LOD1' meshes are replaced at
+  load by a swept constant-depth arc (70 x 30 mm, ~215 mm along the arc, R 0.34 m, 5 deg lean at the well, ribbed side panels,
+  floorplate, lugs); plum on the AK-74M, black polymer on the optic AK / AK-12. Same node, so magTick / reloads are unchanged.

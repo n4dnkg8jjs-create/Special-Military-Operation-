@@ -93,11 +93,12 @@ if (+q.get('opt')) {
 const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 30), W / H, 0.02, 200);
 const k = +(q.get('i') ?? -1);
 if (k >= 0) {
-  const s = men[k]; const LH = s.model.getObjectByName(q.get('focus') || 'LeftHand').getWorldPosition(v());
+  const s = men[k]; const LH = s.model.getObjectByName(q.get('focus') || 'LeftHand').getWorldPosition(v()); if (q.get('fy')) LH.y += +q.get('fy');
   const d = +(q.get('dist') || 0.9), view = q.get('view') || 'side';
   const dir = { side: [-1, 0.25, 0.2], left: [1, 0.2, 0.3], front: [0.3, 0.15, 1], top: [-0.2, 1, 0.3], under: [-0.6, -0.5, 0.4], eye: [-0.15, 0.1, -1], rts: [-0.7, 1.1, 0.5], rtsl: [0.7, 1.1, 0.5] }[view];
   cam.position.copy(LH).add(new THREE.Vector3(...dir).normalize().applyQuaternion(s.model.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(d)); cam.lookAt(LH);
 } else { cam.position.set(0, 1.4, 9); cam.lookAt(0, 0.9, 0); }
+if (q.get('gunonly')) { const s = men[k >= 0 ? k : 0], keep = new Set(); s.weaponObj.traverse(o => keep.add(o)); s.model.traverse(o => { if (o.isMesh && !keep.has(o)) o.visible = false; }); }
 renderer.render(scene, cam);
 if (q.get('list')) { const L = []; men[0].model.traverse(o => { if (o.isMesh && o.visible) { let v = true; for (let p = o; p; p = p.parent) if (p.visible === false) v = false; if (v) { o.geometry.computeBoundingBox(); L.push(o.name + ':' + (Array.isArray(o.material) ? o.material.map(m => m.name).join('|') : o.material.name)); } } }); info.push(L); }
 if (q.get('hide')) { const re = new RegExp(q.get('hide')); men[0].model.traverse(o => { if (o.isMesh && re.test(o.name)) o.visible = false; }); renderer.render(scene, cam); }
