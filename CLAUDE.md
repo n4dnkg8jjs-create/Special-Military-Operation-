@@ -274,3 +274,10 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   tools/blender/soldiers/balaclava_rim.py (applied, idempotent) moved the face-skin rim spikes out under the knit (the skin under
   a balaclava is trimmed - past its rim the head is EMPTY, so a slot bigger than the skin shows the knit's back faces). Slot
   centres per preset must match in both files. LOD1 is left as it was (geometry patches made it worse).
+- Gear v8 (s9): src/game/gearKit.js rebuildGear() (prepareSoldierAssets, UA GLB, LOD0 presets only): the boxy pouch parts
+  (pouches_front / _side / _assault / _back + their mags / hardware / red-cross pieces) are cut out of every combo mesh and
+  replaced IN THE SAME MESH by built pouches of the same footprint (RoundedBox bodies with stuffed panels, flaps, buckles,
+  PALS rows, IFAK red cross, admin pouch velcro + zip, open-top AK mag pouches with mag v2 tops + bungee + pull tab); uv =
+  atlas texels (MultiCam tile / coyote / black / mag / red), skin weights from the nearest old vertex of the same pouch. Built
+  once, shared by every preset (~0.1-0.5 s at load, +4.7-5.6k verts per preset). Tourniquet + drinking tube stay as modelled.
+  aim.html `bind=1` (bind pose) / `old=1` (globalThis.__noGearV8 = old kit) for comparisons; nrb.mjs prints gearMs / gearAdd.

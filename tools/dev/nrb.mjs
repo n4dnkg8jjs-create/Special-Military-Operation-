@@ -13,7 +13,7 @@ for (const map of (process.argv[2] || 'city,farmland').split(',')) {
   await p.waitForFunction(() => window.game?.phase === 'deploy', null, { timeout: 560000 });
   await p.evaluate(() => game.startBattle());
   await p.waitForTimeout(+process.argv[3] || 60000);
-  console.log(map, await p.evaluate(() => JSON.stringify({ t: game.time | 0, phase: game.phase, kia: game.squads.reduce((a, s) => a + s.soldiers.filter(x => x.hp <= 0).length, 0), tickets: game.tickets || null })));
+  console.log(map, await p.evaluate(() => JSON.stringify({ gearMs: game.assets?.gltf?.soldier_ua?.scene?.userData?.gearV8ms, gearAdd: (() => { const o = []; game.assets?.gltf?.soldier_ua?.scene?.traverse(m => { const u = m.geometry?.userData; if (u?.gearV8) o.push(u.n0 + '+' + u.gearAdd + '-' + u.gearCut + 't'); }); return o.join(' '); })(), t: game.time | 0, phase: game.phase, kia: game.squads.reduce((a, s) => a + s.soldiers.filter(x => x.hp <= 0).length, 0), tickets: game.tickets || null })));
   await b.close();
 }
 console.log('page errors:', errs.length); for (const e of [...new Set(errs)].slice(0, 8)) console.log(' ', e);

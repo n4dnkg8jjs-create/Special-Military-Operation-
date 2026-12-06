@@ -9,6 +9,7 @@ import { swayInit, swayPre, swayPost } from './weaponSway.js';   // v9 sway: hel
 import { tapeMaterial } from './tapeTex.js';
 import { rebuildMags } from './magazine.js';   // mag v2: clean curved AK magazines
 import { balaclavaSlots } from './balaclava.js';   // balaclava v2: smooth eye slot
+import { rebuildGear } from './gearKit.js';   // gear v8: detailed UA pouches
 
 export const WEAPON_ASSET = { ak74m: 'ak74m', ak12: 'ak12', ak74o: 'ak74m_optic', pkm: 'pkm', rpg7: 'rpg7', rpg22: 'rpg22', pm: 'pm' };
 // a crewman with a pistol uses the pistol clips when they exist, otherwise the rifle ones
@@ -31,6 +32,7 @@ export function prepareSoldierAssets(assets) {
   SHARED_EVENTS = Object.fromEntries(Object.entries(mc).map(([k, v]) => [k, v.events || {}]));
   for (const k of ['ak74m', 'ak74m_optic', 'ak12']) rebuildMags(assets.gltf[k]?.scene, k);
   for (const k of ['soldier_ua', 'soldier_ru']) balaclavaSlots(assets.gltf[k], k);
+  rebuildGear(assets.gltf.soldier_ua);
   SHARED = { clips, manifest: man, assets };
 }
 

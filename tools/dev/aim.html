@@ -31,6 +31,7 @@ const loader = new GLTFLoader(), assets = { gltf: {}, manifest: {} };
 const files = ['soldier_ua', 'soldier_ru', 'soldier_anims', 'ak74m', 'ak12', 'ak74m_optic', 'pkm', 'rpg7', 'rpg22'];
 await Promise.all(files.map(async f => { assets.gltf[f] = await loader.loadAsync(`/assets/soldiers/${f}.glb`); }));
 assets.manifest.soldiers = await (await fetch('/assets/soldiers/manifest.json')).json();
+if (q.get('old')) globalThis.__noGearV8 = true;
 prepareSoldierAssets(assets);
 const clips = (q.get('clips') || 'aim_stand,aim_crouch,aim_prone,peek_left,peek_right,ride_aim').split(',');
 const ph = +(q.get('t') || 0.3), fac = q.get('fac') || 'UA', asl = !!q.get('assault'), role = (asl ? ASSAULT_ROLES : SQUAD_ROLES)[+(q.get('role') || 0)];
@@ -92,6 +93,7 @@ if (+q.get('opt')) {
 }
 const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 30), W / H, 0.02, 200);
 const k = +(q.get('i') ?? -1);
+if (q.get('bind')) men.forEach(m => m.model.traverse(o => { if (o.isSkinnedMesh) o.skeleton.pose(); }));
 if (k >= 0) {
   const s = men[k]; const LH = s.model.getObjectByName(q.get('focus') || 'LeftHand').getWorldPosition(v()); if (q.get('fy')) LH.y += +q.get('fy');
   const d = +(q.get('dist') || 0.9), view = q.get('view') || 'side';
