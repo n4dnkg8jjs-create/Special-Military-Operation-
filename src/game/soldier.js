@@ -526,7 +526,7 @@ export class Soldier {
       // v8: procedural recoil / support-hand IK / death perturbation on top of the clip (soldierPose.js; replaces the spine 'kick'
       // that was subtracted every frame - on the frames the LOD skipped the mixer it piled up)
       swayPre(this, mixed);   // v9 sway: clean clip pose back on Spine1 / Neck before the recoil layer
-      poseTick(this, dt, mixed, camDist < 90 && this.inView !== false && this.visible !== false);
+      poseTick(this, dt, mixed, camDist < 90 && this.inView !== false && this.visible !== false, camDist);
       if (mixed && this.state === 'dead') this.deathSample(adv);   // v8: sampled after the pose layer - the ragdoll hand-off velocity comes from the pose drawn
       swayPost(this, dt, camDist < 60 && this.inView !== false && this.visible !== false); this.stowLod(camDist > 70);   // v9 sway / slung LOD
       if (this.throwT > 0 || this.handGrenade) this.handGrenadeTick();

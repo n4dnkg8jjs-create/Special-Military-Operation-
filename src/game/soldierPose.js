@@ -36,7 +36,7 @@ const D2R = Math.PI / 180;
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _pq = new THREE.Quaternion();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _ax = new THREE.Vector3(), _ax2 = new THREE.Vector3();
 const _u = new THREE.Vector3(), _w = new THREE.Vector3(), _lat = new THREE.Vector3(), _tg = new THREE.Vector3(), _hq = new THREE.Quaternion(), _m = new THREE.Matrix4(), _UP = new THREE.Vector3(0, 1, 0);
-const BONES = ['Spine', 'Spine1', 'Neck', 'Head', 'RightArm', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftShoulder', 'RightShoulder', 'LeftUpLeg', 'RightUpLeg'];
+const BONES = ['Spine', 'Spine1', 'Neck', 'Head', 'RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftShoulder', 'RightShoulder', 'LeftUpLeg', 'RightUpLeg', 'LeftFingerBase', 'LeftHandFinger1', 'LThumb'];
 // twist helpers (twist.py): ArmTwist = -C_ARM x the upper arm's twist, ForeArmTwist = K_FORE x the hand's twist about the forearm,
 // (v15: followed continuously, no fade - twist_rebake.py bakes the clips the same way); arms_v2: ElbowHelper = half the ForeArm local,
 // ShoulderHelper = half of (Arm x ArmTwist) - the joint rings ride them instead of collapsing in a two-bone blend
@@ -194,8 +194,91 @@ export function twoBone(a, b, c, t, hq) {   // (v9: also the medevac driver's ha
   if (hq) { b.getWorldQuaternion(_q3); c.quaternion.copy(_q3.invert().multiply(hq)); }
 }
 
+// aim v1 SUPPORT GRIP: the clips' left hand sat on the receiver / handguard joint with the fingers flat across the top (the hand
+// cut into the gun, no grip). Now the hand is placed by geometry: its frame measured on the 'hands' mesh at bind (bind = model
+// axes; wrist -> fingertip HF.f, palm normal HF.n), turned so the palm cups the lower handguard from below-left (palm up / toward
+// the gun's right side, metacarpals forward and across), the palm surface on the handguard, then the finger paddle curled about
+// the knuckle axis so the fingers wrap up the far side; thumb along the near side.
+const HF = (() => {
+  const f = new THREE.Vector3(0.063, -0.126, 0.146).normalize(), n = new THREE.Vector3(-0.673, -0.698, -0.243);
+  n.addScaledVector(f, -n.dot(f)).normalize();
+  const sx = new THREE.Vector3().crossVectors(f, n);
+  return { f, n, s: sx, Bt: new THREE.Matrix4().makeBasis(f, n, sx).transpose() };
+})();
+export const GRIP = { palm: [0.075, 0.013], r: 0.034, up: 0.019, n: [-0.106, 0.994], across: 0.77, fb: 26, f1: 40, th: 15, th2: 10, dz: -0.029 };   // (tools/dev/aim.html: opt= search, then by eye)
+const _gm = new THREE.Matrix4(), _gn = new THREE.Vector3(), _gf = new THREE.Vector3(), _gs = new THREE.Vector3(), _gc = new THREE.Vector3();
+function gripOf(wo) {
+  const u = wo.userData;
+  if (u.gripL === undefined) {
+    const g = wo.getObjectByName('grip_L'), pk = wo.name === 'pkm' || !!wo.getObjectByName('pkm');
+    u.gripL = null; u.gripUp = null; u.gripR = null;
+    if (pk) { u.gripL = new THREE.Vector3(0, 0.053, 0.31); u.gripUp = 0.02; u.gripR = 0.026; }   /* PKM: no handguard, belt fed from the right: the folded bipod legs under the gas tube */
+    else if (g && !wo.getObjectByName('foregrip') && (wo.getObjectByName('sight_rear') || wo.getObjectByName('optic_eye'))) u.gripL = g.position.clone();   /* AK handguards (not the vertical-grip AK) */
+  }
+  return u.gripL;
+}
+function gripHand(s, b, wo, gl) {
+  const G = GRIP;
+  wo.getWorldQuaternion(_q3);
+  _gn.set(G.n[0], G.n[1], 0).normalize();                                   // palm normal (weapon axes)
+  _gf.set(_gn.y * -G.across, -_gn.x * -G.across, Math.sqrt(1 - G.across * G.across));   // metacarpals: forward + across under the guard
+  const u = wo.userData, up = u.gripUp ?? G.up, rr = u.gripR ?? G.r;
+  _gc.set(gl.x, gl.y + up, gl.z + G.dz).addScaledVector(_gn, -rr);            // palm contact on the handguard surface
+  wo.localToWorld(_gc);
+  _gn.applyQuaternion(_q3); _gf.applyQuaternion(_q3); _gs.crossVectors(_gf, _gn);
+  _gm.makeBasis(_gf, _gn, _gs).multiply(HF.Bt); _hq.setFromRotationMatrix(_gm);
+  const k = s.model.scale.x || 1;
+  _tg.copy(HF.f).multiplyScalar(G.palm[0] * k).addScaledVector(HF.n, G.palm[1] * k).applyQuaternion(_hq);
+  _tg.subVectors(_gc, _tg);
+  twoBone(b.LeftArm, b.LeftForeArm, b.LeftHand, _tg, _hq);
+  if (b.LeftFingerBase) b.LeftFingerBase.quaternion.setFromAxisAngle(HF.s, G.fb * D2R);
+  if (b.LeftHandFinger1) b.LeftHandFinger1.quaternion.setFromAxisAngle(HF.s, G.f1 * D2R);
+  if (b.LThumb) { b.LThumb.quaternion.setFromAxisAngle(HF.f, G.th * D2R); if (G.th2) b.LThumb.quaternion.multiply(_q.setFromAxisAngle(HF.s, G.th2 * D2R)); }
+}
+
+// aim v1 HEAD: the clips bow the head ~50 deg below level onto the AK's low comb (chin on the chest, eyes on the ground) and still
+// hold the eye 3.6 cm above the sight line. Real shooters push the head FORWARD (neck bent down, head tipped back up: face
+// ~AIM.face below level, eye down onto the sights). Neck bend / head tip are chosen per frame from a small grid: face pitch near
+// the target, eye on the sight line, least rifle movement; what is left of the eye's offset moves the rifle (right arm IK, hand
+// orientation kept, so the aim direction is unchanged and the support hand follows in gripHand).
+export const AIM = { face: -28, faceOptic: -18, moveK: 0.012, faceK: 8, regA: 40, regH: 60 };
+const _e0 = new THREE.Vector3(), _n0 = new THREE.Vector3(), _h0 = new THREE.Vector3(), _sa = new THREE.Vector3(), _sd = new THREE.Vector3(), _off = new THREE.Vector3(), _bo = new THREE.Vector3();
+const _ra = new THREE.Quaternion(), _rb = new THREE.Quaternion();
+function sightOf(wo) {
+  const u = wo.userData;
+  if (u.sightA === undefined) { const a = wo.getObjectByName('optic_eye') || wo.getObjectByName('sight_rear'), f = wo.getObjectByName('sight_front') || wo.getObjectByName('muzzle'); u.sightA = a && f ? a.position.clone() : null; u.sightB = f ? f.position.clone() : null; u.optic = !!wo.getObjectByName('optic_eye'); }
+  return u.sightA;
+}
+function aimHead(s, b, wo) {
+  const eye = s.aimEye || (s.aimEye = s.model.getObjectByName('aim_eye_R') || null);
+  if (!eye || !b.Neck || !b.Head || !b.RightForeArm || !b.RightHand || !sightOf(wo)) return;
+  const u = wo.userData;
+  wo.getWorldQuaternion(_q3); _sa.copy(u.sightA); wo.localToWorld(_sa); _sd.subVectors(u.sightB, u.sightA).normalize().applyQuaternion(_q3);
+  eye.getWorldPosition(_e0); b.Neck.getWorldPosition(_n0); b.Head.getWorldPosition(_h0);
+  const lat = _lat.crossVectors(_UP, _sd).normalize();          // his left, level (rotating -ang about it raises the face)
+  b.Head.getWorldQuaternion(_q2); _a.set(0, 0, 1).applyQuaternion(_q2);
+  const p0 = Math.asin(THREE.MathUtils.clamp(_a.y, -1, 1)) / D2R, tgt = u.optic ? AIM.faceOptic : AIM.face;
+  let bA = 0, bH = 0, bc = 1e9;
+  const tryAH = (na, hh) => {
+    _ra.setFromAxisAngle(lat, na * D2R); _rb.setFromAxisAngle(lat, -hh * D2R);
+    _b.subVectors(_h0, _n0).applyQuaternion(_ra).add(_n0);                         // head joint after the neck bend
+    _c.subVectors(_e0, _n0).applyQuaternion(_ra).add(_n0).sub(_b).applyQuaternion(_rb).add(_b);   // eye after both
+    _c.sub(_sa); _off.copy(_c).addScaledVector(_sd, -_c.dot(_sd));
+    const c = ((p0 - na + hh - tgt) / AIM.faceK) ** 2 + (_off.length() / AIM.moveK) ** 2 + (na / AIM.regA) ** 2 + (hh / AIM.regH) ** 2;
+    if (c < bc) { bc = c; bA = na; bH = hh; _bo.copy(_off); }
+  };
+  for (let na = -10; na <= 30; na += 5) for (let hh = 0; hh <= 50; hh += 5) tryAH(na, hh);   // coarse, then +-2.5 deg round the best
+  const a0 = bA, h0 = bH; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i || j) tryAH(a0 + i * 2.5, Math.max(0, h0 + j * 2.5));
+  rotWorld(b.Neck, lat, bA * D2R); rotWorld(b.Head, lat, -bH * D2R);
+  s.aimDbg = [bA, bH, +_bo.length().toFixed(3)];
+  if (_bo.lengthSq() < 1e-6) return;
+  b.RightHand.getWorldPosition(_tg).add(_bo); b.RightHand.getWorldQuaternion(_hq);
+  twoBone(b.RightArm, b.RightForeArm, b.RightHand, _tg, _hq);
+  wo.updateWorldMatrix(true, false);
+}
+
 // per frame after the mixer (mixed = the mixer ran this frame); near = worth drawing the detail
-export function poseTick(s, dt, mixed, near) {
+export function poseTick(s, dt, mixed, near, camD = 0) {
   const pl = s.pl; if (!pl) return;
   // versus joiner: no per-round kick comes over the net - fire at the weapon's rate while the host says he is firing
   if (s.netClip && s.firingT > 0 && s.weapon?.rof) { pl.synT -= dt; if (pl.synT <= 0) { pl.synT = 60 / s.weapon.rof * (s.weapon.type === 'mg' ? 1 : 2 + Math.random() * 4); s.kick = 1; } }
@@ -209,9 +292,11 @@ export function poseTick(s, dt, mixed, near) {
   if (D) { D.t += dt * (s.deathTs || 1); for (const p of D.sp) stepSp(p, dt * (s.deathTs || 1)); }
   const restored = pl.applied && !mixed;
   if (restored) restore(pl);
-  if ((!rec && !D) || !near) { pl.applied = false; if (restored) driveTwist(s); return; }
+  const wo0 = s.weaponObj, gp = aiming && near && camD < 45 && GRIP.on !== false && wo0 && s.wSock === 'R' && wo0.visible !== false && !s.dropped && !(s.launcherT > 0) && !/^pistol|launcher/.test(s.curName || '') ? gripOf(wo0) : null;
+  if ((!rec && !D && !gp) || !near) { pl.applied = false; if (restored) driveTwist(s); return; }
   snapshot(pl);
   const b = pl.b;
+  if (gp) { wo0.updateWorldMatrix(true, false); if (AIM.on !== false) aimHead(s, b, wo0); gripHand(s, b, wo0, gp); }
   if (rec) {
     // support hand on the weapon, in the weapon's frame, before anything moves
     const wo = s.weaponObj, ik = !!wo && s.wSock === 'R' && wo.visible !== false && !s.dropped;

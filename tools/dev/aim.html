@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#888;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script>window.addEventListener('error',e=>{window.__info={err:String(e.message)};window.__done=true});window.addEventListener('unhandledrejection',e=>{window.__info={err:String(e.reason&&e.reason.stack||e.reason)};window.__done=true});</script>
+<script type="module">
+// Aim / support-grip check with the game's Soldier + pose layer: one soldier per clip, the pose layer run as in the game
+// (poseTick near = true), grip / sight metrics in window.__info, close-up of soldier `i` (or the line-up).
+//  clips=a,b  w=weapon key (ak74m|ak12|ak74m_optic|pkm)  fac=UA|RU  t=phase  i=index for close-up  view=side|front|top|left|eye  dist=
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { FACTIONS, SQUAD_ROLES, ASSAULT_ROLES } from '/src/config.js';
+import { Soldier, prepareSoldierAssets } from '/src/game/soldier.js';
+import { poseTick, GRIP, AIM } from '/src/game/soldierPose.js';
+if (new URLSearchParams(location.search).get('aim')) Object.assign(AIM, JSON.parse(new URLSearchParams(location.search).get('aim')));
+if (new URLSearchParams(location.search).get('grip')) Object.assign(GRIP, JSON.parse(new URLSearchParams(location.search).get('grip')));
+const q = new URLSearchParams(location.search);
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9aa3ab);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.5;
+const sun = new THREE.DirectionalLight(0xfff1dd, 2.6); sun.position.set(4, 7, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.02; scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xcfd8e0, 0x3a3328, 0.6));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x6b6458, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const loader = new GLTFLoader(), assets = { gltf: {}, manifest: {} };
+const files = ['soldier_ua', 'soldier_ru', 'soldier_anims', 'ak74m', 'ak12', 'ak74m_optic', 'pkm', 'rpg7', 'rpg22'];
+await Promise.all(files.map(async f => { assets.gltf[f] = await loader.loadAsync(`/assets/soldiers/${f}.glb`); }));
+assets.manifest.soldiers = await (await fetch('/assets/soldiers/manifest.json')).json();
+prepareSoldierAssets(assets);
+const clips = (q.get('clips') || 'aim_stand,aim_crouch,aim_prone,peek_left,peek_right,ride_aim').split(',');
+const ph = +(q.get('t') || 0.3), fac = q.get('fac') || 'UA', asl = !!q.get('assault'), role = (asl ? ASSAULT_ROLES : SQUAD_ROLES)[+(q.get('role') || 0)];
+const men = [], info = [];
+const v = () => new THREE.Vector3();
+clips.forEach((clip, i) => {
+  const s = new Soldier({ assault: asl }, i, role, FACTIONS[fac], scene);
+  s.pos.set((i - (clips.length - 1) / 2) * 2.2, 0, 0); s.heading = 0; s.sync();
+  s.play(clip, 0); s.mixer.update(0); const a = s.cur; a.time = a.getClip().duration * ph; s.mixer.update(0); s.magTick();
+  if (q.get('pose') !== '0') poseTick(s, 0.016, true, true);
+  if (s.lods) for (const o of s.lods) o.visible = o.userData.variantOn && o.userData.lod === 0;
+  scene.updateMatrixWorld(true);
+  const wo = s.weaponObj, g = n => wo && wo.getObjectByName(n), bn = n => s.model.getObjectByName(n);
+  const m = {}; m.clip = clip; m.w = s.weaponKey;
+  if (wo) {
+    const inv = new THREE.Matrix4().copy(wo.matrixWorld).invert();
+    const grip = g('foregrip') || g('grip_L'), sr = g('optic_eye') || g('sight_rear'), sf = g('sight_front') || g('muzzle');
+    const LH = bn('LeftHand'), hq = LH.getWorldQuaternion(new THREE.Quaternion());
+    const palm = new THREE.Vector3(0.033, -0.073, 0.093).applyQuaternion(hq).add(LH.getWorldPosition(v()));
+    m.palmW = palm.clone().applyMatrix4(inv).toArray().map(x => +x.toFixed(3));
+    if (grip) m.grip = grip.getWorldPosition(v()).applyMatrix4(inv).toArray().map(x => +x.toFixed(3));
+    if (sr && sf) { const eye = bn('aim_eye_R').getWorldPosition(v()), A = sr.getWorldPosition(v()), B = sf.getWorldPosition(v()), d = B.clone().sub(A).normalize();
+    const e = eye.clone().sub(A); const off = e.clone().sub(d.clone().multiplyScalar(e.dot(d)));
+    m.eyeOff = +off.length().toFixed(3); m.eyeOffW = off.clone().applyQuaternion(wo.getWorldQuaternion(new THREE.Quaternion()).invert()).toArray().map(x => +x.toFixed(3)); m.eyeBack = +(-e.dot(d)).toFixed(3); }
+    if (g('stock_butt')) { const butt = g('stock_butt').getWorldPosition(v()), sh = bn('RightArm').getWorldPosition(v());
+    m.buttSh = butt.clone().sub(sh).toArray().map(x => +x.toFixed(3)); }
+    const pitch = x => { const o = bn(x).getWorldQuaternion(new THREE.Quaternion()); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(o); return +(Math.asin(f.y) * 57.3).toFixed(1); };
+    m.headPitch = pitch('Head'); m.dbg = s.aimDbg; m.chestPitch = pitch('Spine1');
+  }
+  info.push(m); men.push(s);
+});
+// opt=N: random search of GRIP for soldier 0 - hand vertices CPU-skinned in the weapon frame vs the handguard (ellipse section)
+if (+q.get('opt')) {
+  const s = men[0], wo = s.weaponObj, a = s.cur, T = a.time;
+  const HB = ['LeftHand', 'LeftFingerBase', 'LeftHandFinger1', 'LThumb'], sets = [];
+  s.model.traverse(o => { if (!o.isSkinnedMesh || !o.visible) return; const bi = HB.map(n => o.skeleton.bones.findIndex(b => b.name === n)); const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; const idx = [];
+    for (let k = 0; k < si.count; k++) { let best = -1, bw = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(k, c); if (w > bw) { bw = w; best = si.getComponent(k, c); } } const h = bi.indexOf(best); if (h >= 0) idx.push(k, h); }
+    if (idx.length) sets.push([o, idx]); });
+  const SEC = [0.004, 0.0865, 0.022, 0.0425];   // handguard section: centre x, y, half width, half height (ak74m, z 0.17-0.34)
+  const sdf = p => { if (p.z < 0.12 || p.z > 0.36) return 1; const x = (p.x - SEC[0]) / SEC[2], y = (p.y - SEC[1]) / SEC[3]; return (Math.hypot(x, y) - 1) * Math.min(SEC[2], SEC[3]); };
+  const inv = new THREE.Matrix4(), P = new THREE.Vector3();
+  const evalG = () => { a.time = T; s.mixer.update(0); poseTick(s, 0.016, true, true); scene.updateMatrixWorld(true); inv.copy(wo.matrixWorld).invert();
+    let pen = 0, n = 0, palmMin = 1, fin = 0, nf = 0, tipX = 0, th = 0, nt = 0;
+    for (const [o, idx] of sets) for (let j = 0; j < idx.length; j += 2) { o.getVertexPosition(idx[j], P); o.localToWorld(P).applyMatrix4(inv); const d = sdf(P), h = idx[j + 1];
+      pen += Math.max(0, 0.002 - d); n++;
+      if (h <= 1) palmMin = Math.min(palmMin, d); if (h === 2) { nf++; if (d < 0.008 && P.x < SEC[0] - 0.008 && P.y > SEC[1] - 0.03) fin++; tipX += P.x; } if (h === 3) { nt++; if (d < 0.008 && P.x > SEC[0] + 0.005) th++; } }
+    return { pen: pen / n * 1000, palm: palmMin, wrap: fin / nf, tipX: tipX / nf, thumb: th / Math.max(1, nt) }; };
+  const score = r => r.pen * (+q.get('kp') || 3) + Math.max(0, r.palm - 0.003) * 400 - r.wrap * (+q.get('kw') || 4) - r.thumb + Math.max(0, r.tipX) * 60;
+  const base = { ...GRIP }, R = (lo, hi) => lo + Math.random() * (hi - lo);
+  let best = null;
+  for (let it = 0; it < +q.get('opt'); it++) {
+    const ang = R(+q.get("a0") || 5, +q.get("a1") || 115) * Math.PI / 180;
+    const loc = +q.get('loc'), P2 = (k, lo, hi) => loc ? THREE.MathUtils.clamp(best.g[k] + (Math.random() * 2 - 1) * loc * (hi - lo), lo, hi) : R(lo, hi);
+    const g = it === 0 ? { ...base } : loc && best ? { ...best.g, n: (a2 => [-Math.sin(a2), Math.cos(a2)])(Math.atan2(-best.g.n[0], best.g.n[1]) + (Math.random() * 2 - 1) * loc), across: P2('across', 0.2, 0.85), fb: P2('fb', 0, 30), f1: P2('f1', 15, 60), th: P2('th', -30, 40), th2: P2('th2', -20, 30), r: P2('r', 0.018, 0.04), up: P2('up', 0.01, 0.03), dz: P2('dz', -0.04, 0.06), palm: [THREE.MathUtils.clamp(best.g.palm[0] + (Math.random() * 2 - 1) * loc * 0.035, 0.045, 0.08), best.g.palm[1]] } : { ...base, n: [-Math.sin(ang), Math.cos(ang)], across: R(0.2, 0.85), fb: R(0, 30), f1: R(15, 60), th: R(-30, 30), r: R(0.018, 0.036), dz: R(-0.03, 0.06), palm: [R(0.045, 0.08), R(0.005, 0.02)] };
+    Object.assign(GRIP, g); const r = evalG(), sc = score(r);
+    if (!best || sc < best.sc) best = { sc, r, g };
+  }
+  Object.assign(GRIP, best.g); evalG(); info.push({ best });
+}
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 30), W / H, 0.02, 200);
+const k = +(q.get('i') ?? -1);
+if (k >= 0) {
+  const s = men[k]; const LH = s.model.getObjectByName(q.get('focus') || 'LeftHand').getWorldPosition(v());
+  const d = +(q.get('dist') || 0.9), view = q.get('view') || 'side';
+  const dir = { side: [-1, 0.25, 0.2], left: [1, 0.2, 0.3], front: [0.3, 0.15, 1], top: [-0.2, 1, 0.3], under: [-0.6, -0.5, 0.4], eye: [-0.15, 0.1, -1], rts: [-0.7, 1.1, 0.5], rtsl: [0.7, 1.1, 0.5] }[view];
+  cam.position.copy(LH).add(new THREE.Vector3(...dir).normalize().applyQuaternion(s.model.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(d)); cam.lookAt(LH);
+} else { cam.position.set(0, 1.4, 9); cam.lookAt(0, 0.9, 0); }
+renderer.render(scene, cam);
+if (q.get('list')) { const L = []; men[0].model.traverse(o => { if (o.isMesh && o.visible) { let v = true; for (let p = o; p; p = p.parent) if (p.visible === false) v = false; if (v) { o.geometry.computeBoundingBox(); L.push(o.name + ':' + (Array.isArray(o.material) ? o.material.map(m => m.name).join('|') : o.material.name)); } } }); info.push(L); }
+if (q.get('hide')) { const re = new RegExp(q.get('hide')); men[0].model.traverse(o => { if (o.isMesh && re.test(o.name)) o.visible = false; }); renderer.render(scene, cam); }
+if (q.get('ray')) { const [x, y] = q.get('ray').split(',').map(Number), rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(x, y), cam);
+  const objs = []; men[0].model.traverse(o => { if (o.isMesh && o.visible) objs.push(o); }); const h = rc.intersectObjects(objs, false)[0];
+  if (h) { const o = h.object, g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, out = { name: o.name, mat: Array.isArray(o.material) ? o.material[h.face.materialIndex]?.name : o.material.name, d: h.distance, bones: [] };
+    for (const k of [h.face.a, h.face.b, h.face.c]) if (si) for (let c = 0; c < 4; c++) if (sw.getComponent(k, c) > 0.05) out.bones.push(o.skeleton.bones[si.getComponent(k, c)].name + ':' + sw.getComponent(k, c).toFixed(2));
+    out.uv = g.attributes.uv ? [g.attributes.uv.getX(h.face.a), g.attributes.uv.getY(h.face.a)] : null; out.pos = [g.attributes.position.getX(h.face.a), g.attributes.position.getY(h.face.a), g.attributes.position.getZ(h.face.a)].map(v => +v.toFixed(3)); info.push(out); } }
+window.__info = info; window.__done = true;
+</script></body></html>

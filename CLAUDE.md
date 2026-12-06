@@ -257,3 +257,12 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
 - The on-deck turn-and-sit still has a wide squat on some hulls (feet shuffle there, so most of it is left as authored).
 - Scripted UA-city mount test is flaky (one BTR-80 squad sometimes never starts climbing) — cause not found; look at
   squad.js mount entry/arrival logic if the owner reports men not boarding.
+- Session 9 (on main): aim v1 (soldierPose.js, near aiming men < 45 m, `GRIP.on` / `AIM.on` false = off): gripHand() puts the support hand
+  on the handguard by geometry (hand frame measured on the 'hands' mesh at bind, palm cupping from below-left, finger paddle
+  curled, thumb along the near side; PKM: folded bipod legs under the gas tube; the vertical-grip ak74o keeps its clip hand) and
+  aimHead() pushes the head forward (neck bent, head tipped up, face ~28 deg below level) with the eye ON the sight line - the clips
+  bowed the head 50 deg and still held the eye 3.6 cm above the sights; the residual moves the rifle (right-arm IK, aim kept).
+  tools/dev/aim.html = close-ups / metrics (`clips= i= view=side|rts|top|front|left|under focus= grip={json} aim={json}`), `opt=N`
+  random-searches GRIP against CPU-skinned hand vertices vs the handguard section (`loc=` local, `kw=` wrap weight).
+  tools/blender/soldiers/strip_rifle_strap.py (applied): the taut sling modelled along the left side of every rifle collapsed (the
+  support arm cut through it); slung rifles keep the runtime shoulder strap.
