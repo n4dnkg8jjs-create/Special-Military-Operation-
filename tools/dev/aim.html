@@ -37,11 +37,11 @@ const ph = +(q.get('t') || 0.3), fac = q.get('fac') || 'UA', asl = !!q.get('assa
 const men = [], info = [];
 const v = () => new THREE.Vector3();
 clips.forEach((clip, i) => {
-  const s = new Soldier({ assault: asl }, i, role, FACTIONS[fac], scene);
+  const s = new Soldier({ assault: asl, forceCombo: q.get('combo') || undefined }, i, role, FACTIONS[fac], scene);
   s.pos.set((i - (clips.length - 1) / 2) * 2.2, 0, 0); s.heading = 0; s.sync();
   s.play(clip, 0); s.mixer.update(0); const a = s.cur; a.time = a.getClip().duration * ph; s.mixer.update(0); s.magTick();
   if (q.get('pose') !== '0') poseTick(s, 0.016, true, true);
-  if (s.lods) for (const o of s.lods) o.visible = o.userData.variantOn && o.userData.lod === 0;
+  if (s.lods) for (const o of s.lods) o.visible = o.userData.variantOn && o.userData.lod === +(q.get('lod') || 0);
   scene.updateMatrixWorld(true);
   const wo = s.weaponObj, g = n => wo && wo.getObjectByName(n), bn = n => s.model.getObjectByName(n);
   const m = {}; m.clip = clip; m.w = s.weaponKey;

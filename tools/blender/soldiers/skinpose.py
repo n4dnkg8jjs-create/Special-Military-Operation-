@@ -96,7 +96,7 @@ def closest_on_tris(Q, A, B, C):
 def nearest_tri(Q, P, I, k=12):
     """for each point of Q the closest point on the mesh (P, I): (tri index, barycentric, distance)"""
     from scipy.spatial import cKDTree
-    cen = P[I].mean(1); _, cand = cKDTree(cen).query(Q, k=min(k, len(I)))
+    cen = P[I].mean(1); _, cand = cKDTree(cen).query(Q, k=min(k, len(I))); cand = cand.reshape(len(Q), -1)
     best = np.full(len(Q), np.inf); bt = np.zeros(len(Q), int); bb = np.zeros((len(Q), 3))
     for j in range(cand.shape[1]):
         t = cand[:, j]; pt, bc = closest_on_tris(Q, P[I[t, 0]], P[I[t, 1]], P[I[t, 2]])
