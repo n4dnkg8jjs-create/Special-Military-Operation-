@@ -17,6 +17,8 @@ for (let i = 0; i < 20; i++) await p.evaluate(() => game.update(0.05));
 await p.evaluate(() => {
   const sq = game.squads.find(q => q.side === 'player' && q.soldiers.filter(s => s.alive && !s.inside && !s.inBuilding && !s.aboard && /^ak/.test(s.weaponKey || '')).length >= 3);
   const s = sq.soldiers.find(s => s.alive && !s.inside && !s.inBuilding && !s.aboard && /^ak/.test(s.weaponKey || '')) || sq.soldiers.find(s => s.alive && !s.inside && !s.inBuilding && !s.aboard);
+  /* a lone man: everyone else within 30 m is moved 40 m off (test staging) */
+  for (const q of game.squads) for (const m of q.soldiers) if (m !== s && m.alive && !m.inside && m.pos.distanceTo(s.pos) < 30) { m.pos.x += 40; m.path = null; m.sync?.(); }
   window.__v = { s, T: s.model.getObjectByName('Spine').getWorldPosition(s.pos.clone()), t: 0 };
   game.city.clearPlants(s.pos.x, s.pos.z, 3);
 });
@@ -25,17 +27,17 @@ for (let f = 0; f < N; f++) {
   const img = await p.evaluate(([f, fps, pre, smokeOff]) => {
     const V = window.__v, s = V.s, t = f / fps, dt = 1 / fps;
     if (f === Math.round(pre * fps)) {
-      const at = s.pos.clone(); at.x += 1.2; at.y = game.city.groundHeight(at.x, at.z) + 0.2;
-      game.combat.explode(at, 2.0, null, [120, 300], 9);
-      if (!game.gore.gibs.some(g => !g.cutLocal)) game.gore.eviscerate(s, at, 0.45);
+      const at = s.pos.clone(); at.x += +(window.__dist || 0.6); at.y = game.city.groundHeight(at.x, at.z) + 0.2;
+      const n0 = game.gore.gibs.length; game.combat.explode(at, 2.0, null, [120, 300], 9);
+      if (!game.gore.gibs.slice(n0).some(g => g.rope)) game.gore.eviscerate(s, at, 0.4);   /* (make sure THIS man is opened) */
     }
     const c = game.cam; c.tFocus.set(V.T.x, 0, V.T.z); c.focus.copy(c.tFocus); c.tDist = c.dist = 4; c.tPitch = c.pitch = 0.5;   /* (the RTS camera decides who is drawn / animated near) */
     game.update(dt);
     /* camera: follows the body (and the spilled organs) with a lag, slow orbit + push-in */
     const P = s.model.getObjectByName('Spine').getWorldPosition(s.pos.clone()), orgs = game.gore.gibs.filter(g => !g.cutLocal && g.rope);
-    if (orgs.length) { const c = orgs[0].rope.center; P.lerp(c, 0.35); }
-    V.T.lerp(P, 1 - Math.exp(-dt * 2.5));
-    const k = Math.min(1, t / 7), e = k * k * (3 - 2 * k), yaw = 0.5 + 0.9 * e, pitch = 0.42 + 0.3 * e, d = 4.2 - 2.0 * e;
+    V.T.lerp(P, 1 - Math.exp(-dt * 6));
+    if (f % 5 === 0) game.city.clearPlants(V.T.x, V.T.z, 4);   /* (test staging: no stubble between the lens and the body) */
+    const k = Math.min(1, t / 6), e = k * k * (3 - 2 * k), yaw = 0.5 + 1.0 * e, pitch = 0.5 + 0.35 * e, d = 3.6 - 1.5 * e;
     const cm = game.renderer.camera; cm.near = 0.03; cm.updateProjectionMatrix();
     cm.position.set(V.T.x + Math.sin(yaw) * Math.cos(pitch) * d, V.T.y + Math.sin(pitch) * d, V.T.z + Math.cos(yaw) * Math.cos(pitch) * d); cm.lookAt(V.T); cm.updateMatrixWorld();
     game.fx.smoke.mesh.visible = t < smokeOff;
