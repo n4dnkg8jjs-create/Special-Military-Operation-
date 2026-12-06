@@ -269,3 +269,8 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
 - Mag v2 (src/game/magazine.js, rebuildMags() from prepareSoldierAssets): the AK 'magazine' / 'magazine_LOD1' meshes are replaced at
   load by a swept constant-depth arc (70 x 30 mm, ~215 mm along the arc, R 0.34 m, 5 deg lean at the well, ribbed side panels,
   floorplate, lugs); plum on the AK-74M, black polymer on the optic AK / AK-12. Same node, so magTick / reloads are unchanged.
+- Balaclava v2 (s9): src/game/balaclava.js clones the atlas material for the balaclava presets (LOD0 only) and discards knit
+  fragments (knit = ONE atlas texel, so the uv identifies it exactly) inside a superellipse round the eyes = smooth slot per pixel;
+  tools/blender/soldiers/balaclava_rim.py (applied, idempotent) moved the face-skin rim spikes out under the knit (the skin under
+  a balaclava is trimmed - past its rim the head is EMPTY, so a slot bigger than the skin shows the knit's back faces). Slot
+  centres per preset must match in both files. LOD1 is left as it was (geometry patches made it worse).
