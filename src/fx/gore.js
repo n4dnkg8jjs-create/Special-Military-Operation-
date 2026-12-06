@@ -30,82 +30,227 @@ const _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector
 let SEED = 1; const rnd = () => (SEED = (SEED * 16807) % 2147483647) / 2147483647;
 
 // ---------------------------------------------------------------- textures (procedural, made once)
+// Every surface is painted per pixel from anatomy (colour + a height field turned into a normal map), seamless, so a close look
+// finds structure, not noise: muscle = fascicles (bundles a few mm wide in pale perimysium sheaths) of fine fibres, dark clots;
+// fat = yellow lobules; bone = ivory cortex, porous, blood-smeared; marrow = spongy red; small bowel = salmon serosa, a fine vessel
+// net running round it; colon = greyer, a pale taenia band; liver = dark red-brown capsule with faint lobules; lung = pink-grey
+// lobules outlined darker with soot specks and haemorrhage; kidney = smooth dark red; cloth = blood-soaked weave.
 function canvas(n) { const c = document.createElement('canvas'); c.width = c.height = n; return [c, c.getContext('2d')]; }
 function tex(c, rep = 1) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 4; return t; }
-function bumpOf(c) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
-function fleshCanvas() {
-  // torn muscle: dark red with fibre striations, fascia, yellow fat, clots
-  const [c, x] = canvas(256); x.fillStyle = '#4c0708'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 520; i++) {
-    const y0 = rnd() * 256, x0 = rnd() * 256, L = 20 + rnd() * 70, bend = (rnd() - 0.5) * 10, l = 0.35 + rnd() * 0.35;
-    x.strokeStyle = `rgba(${120 + rnd() * 60 | 0},${10 + rnd() * 22 | 0},${14 + rnd() * 16 | 0},${l})`; x.lineWidth = 0.8 + rnd() * 2.4;
-    x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(x0 + L / 2, y0 + bend, x0 + L, y0 + bend * 0.4); x.stroke();
+const fr = x => x - Math.floor(x), hash = i => fr(Math.sin(i * 127.1 + 311.7) * 43758.5453), sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
+function vnoise(n, cells) {   // periodic value noise over n px
+  const g = new Float32Array(cells * cells); for (let i = 0; i < g.length; i++) g[i] = rnd();
+  const G = (i, j) => g[((j % cells + cells) % cells) * cells + ((i % cells + cells) % cells)];
+  return (x, y) => { const fx = x / n * cells, fy = y / n * cells, i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    return mix(mix(G(i, j), G(i + 1, j), sx), mix(G(i, j + 1), G(i + 1, j + 1), sx), sy); };
+}
+function fbm(n, c0 = 4) { const o = [vnoise(n, c0), vnoise(n, c0 * 2), vnoise(n, c0 * 4), vnoise(n, c0 * 8)]; return (x, y) => 0.47 * o[0](x, y) + 0.27 * o[1](x, y) + 0.16 * o[2](x, y) + 0.1 * o[3](x, y); }
+function voronoi(n, cell) {   // periodic jittered-grid cells: [F1, F2, id]
+  const m = Math.round(n / cell), pts = []; for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) pts.push([(i + 0.15 + rnd() * 0.7) * cell, (j + 0.15 + rnd() * 0.7) * cell]);
+  return (x, y) => { const ci = Math.floor(x / cell), cj = Math.floor(y / cell); let f1 = 1e9, f2 = 1e9, id = 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const i = ci + di, j = cj + dj, ii = (i % m + m) % m, jj = (j % m + m) % m, p = pts[jj * m + ii];
+      const px = p[0] + (i - ii) * cell, py = p[1] + (j - jj) * cell, d = Math.hypot(x - px, y - py); if (d < f1) { f2 = f1; f1 = d; id = jj * m + ii; } else if (d < f2) f2 = d; }
+    return [f1, f2, id]; };
+}
+// paint a colour canvas + a height canvas from fn(x, y) -> [r, g, b, h] (0..1, sRGB)
+function paint(n, fn) {
+  const [c, x] = canvas(n), [hc, hx] = canvas(n), im = x.createImageData(n, n), hm = hx.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let xx = 0; xx < n; xx++) { const v = fn(xx, y), o = (y * n + xx) * 4;
+    im.data[o] = v[0] * 255; im.data[o + 1] = v[1] * 255; im.data[o + 2] = v[2] * 255; im.data[o + 3] = 255; hm.data[o] = hm.data[o + 1] = hm.data[o + 2] = v[3] * 255; hm.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); hx.putImageData(hm, 0, 0); return { c, x, hc, hx, n };
+}
+function normalOf(P, k) {   // height canvas -> tangent-space normal map (seamless)
+  const n = P.n, h = P.hx.getImageData(0, 0, n, n).data, [c, x] = canvas(n), im = x.createImageData(n, n), d = im.data, H = (i, j) => h[(((j + n) % n) * n + ((i + n) % n)) * 4] / 255;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const dx = (H(i + 1, j) - H(i - 1, j)) * k, dy = (H(i, j + 1) - H(i, j - 1)) * k, l = Math.hypot(dx, dy, 1), o = (j * n + i) * 4;
+    d[o] = (-dx / l * 0.5 + 0.5) * 255; d[o + 1] = (dy / l * 0.5 + 0.5) * 255; d[o + 2] = (1 / l * 0.5 + 0.5) * 255; d[o + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+// branching vessels (random walks, thinning), on colour + height
+function vessels(P, count, col, len, w0, ang = null) {
+  for (let k = 0; k < count; k++) {
+    const walk = (px, py, a, w, n) => { for (const [ctx, st] of [[P.x, col], [P.hx, 'rgba(255,255,255,0.5)']]) { ctx.strokeStyle = st; ctx.lineWidth = w; ctx.lineCap = 'round'; }
+      let pts = [[px, py]]; for (let i = 0; i < n; i++) { a += (rnd() - 0.5) * 0.6; px += Math.cos(a) * 3.5; py += Math.sin(a) * 3.5; pts.push([px, py]);
+        if (w > 0.7 && rnd() < 0.1) walk(px, py, a + (rnd() < 0.5 ? 1 : -1) * (0.5 + rnd() * 0.7), w * 0.62, (n - i) * 0.8 | 0); }
+      for (const ctx of [P.x, P.hx]) { ctx.lineWidth = w; ctx.beginPath(); pts.forEach(([u, v], i) => i ? ctx.lineTo(u, v) : ctx.moveTo(u, v)); ctx.stroke(); } };
+    walk(rnd() * P.n, rnd() * P.n, ang ?? rnd() * TAU, w0 * (0.7 + rnd() * 0.6), len * (0.7 + rnd() * 0.6) | 0);
   }
-  for (let i = 0; i < 26; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(232,206,150,0.9)'); g.addColorStop(0.7, 'rgba(205,168,104,0.75)'); g.addColorStop(1, 'rgba(160,110,70,0)');
-    x.save(); x.translate(rnd() * 256, rnd() * 256); x.scale(3 + rnd() * 9, 2 + rnd() * 6); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 7); x.fill(); x.restore(); }
-  for (let i = 0; i < 9; i++) { x.strokeStyle = 'rgba(225,200,190,0.22)'; x.lineWidth = 2 + rnd() * 4; x.beginPath(); const y = rnd() * 256; x.moveTo(0, y); x.bezierCurveTo(80, y + (rnd() - 0.5) * 40, 170, y + (rnd() - 0.5) * 40, 256, y + (rnd() - 0.5) * 20); x.stroke(); }
-  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${22 + rnd() * 20 | 0},2,4,${0.45 + rnd() * 0.4})`; x.beginPath(); x.ellipse(rnd() * 256, rnd() * 256, 2 + rnd() * 9, 2 + rnd() * 6, rnd() * 3, 0, 7); x.fill(); }
-  return c;
 }
-function gutCanvas() {
-  // intestine wall: pink-grey serosa, mottled, a net of small vessels, mesentery fat
-  const [c, x] = canvas(256); x.fillStyle = '#b4827a'; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(${130 + rnd() * 60 | 0},${70 + rnd() * 40 | 0},${70 + rnd() * 35 | 0},0.25)`; x.beginPath(); x.arc(rnd() * 256, rnd() * 256, 4 + rnd() * 18, 0, 7); x.fill(); }
-  for (let k = 0; k < 14; k++) {   // vessels: random walks that branch, thinning
-    const walk = (px, py, a, w, n) => { x.strokeStyle = `rgba(${110 + rnd() * 40 | 0},12,24,${0.55 + rnd() * 0.3})`; x.lineWidth = w; x.beginPath(); x.moveTo(px, py);
-      for (let i = 0; i < n; i++) { a += (rnd() - 0.5) * 0.7; px += Math.cos(a) * 4; py += Math.sin(a) * 4; x.lineTo(px, py); if (w > 0.6 && rnd() < 0.08) { x.stroke(); walk(px, py, a + (rnd() < 0.5 ? 1 : -1) * (0.6 + rnd() * 0.6), w * 0.6, n - i); x.beginPath(); x.moveTo(px, py); } }
-      x.stroke(); };
-    walk(rnd() * 256, rnd() * 256, rnd() * 6.3, 1.6 + rnd() * 1.4, 30 + rnd() * 30 | 0);
-  }
-  for (let i = 0; i < 10; i++) { x.fillStyle = 'rgba(226,196,130,0.55)'; x.beginPath(); x.ellipse(rnd() * 256, rnd() * 256, 6 + rnd() * 16, 3 + rnd() * 8, rnd() * 3, 0, 7); x.fill(); }
-  return c;
+function muscleTex() {
+  const n = 512, N = fbm(n), C = vnoise(n, 10), F = fbm(n, 16);
+  return paint(n, (x, y) => {
+    const u = x + 7 * Math.sin(TAU * (y / n * 3 + x / n)) + 3 * Math.sin(TAU * y / n * 8 + 1.3) + 14 * (N(x, y) - 0.5);
+    const fw = n / 30, fu = u / fw, fi = Math.floor(fu), f = fu - fi, hs = hash(((fi % 30) + 30) % 30), edge = Math.max(0, 1 - Math.min(f, 1 - f) / 0.08);
+    const fib = 0.5 + 0.5 * Math.sin(TAU * u / n * 186 + hs * 20 + 0.9 * Math.sin(TAU * y / n * 11 + hs * 9));
+    const tone = 0.55 * hs + 0.7 * (F(x, y) - 0.5), clot = sst(0.5, 0.72, C(x, y));
+    let r = 0.36 + 0.13 * tone + 0.06 * fib, g = 0.045 + 0.03 * tone + 0.02 * fib, b = 0.06 + 0.025 * tone;
+    r = mix(r, 0.56, edge * 0.35); g = mix(g, 0.3, edge * 0.35); b = mix(b, 0.3, edge * 0.35);
+    r = mix(r, 0.15, clot * 0.75); g = mix(g, 0.01, clot * 0.75); b = mix(b, 0.025, clot * 0.7);
+    return [r, g, b, 0.5 + 0.14 * fib - 0.25 * edge + 0.3 * (N(x, y) - 0.5) + 0.12 * clot];
+  });
 }
-function organCanvas(base, spot, n) {
-  const [c, x] = canvas(128); x.fillStyle = base; x.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < n; i++) { x.fillStyle = spot.replace('A', (0.15 + rnd() * 0.35).toFixed(2)); x.beginPath(); x.arc(rnd() * 128, rnd() * 128, 1 + rnd() * 6, 0, 7); x.fill(); }
-  return c;
+function muscleXTex() {
+  // muscle cut across: fascicle ends (a mosaic of 2-5 mm bundles in pale perimysium), fibre dots inside, clotted blood, torn pits
+  const n = 512, V = voronoi(n, 20), N = fbm(n), C = fbm(n, 6), D = vnoise(n, 160), Wp = fbm(n, 8);
+  return paint(n, (x0, y0) => { const x = x0 + 16 * (Wp(x0, y0) - 0.5), y = y0 + 16 * (Wp(y0 + 71, x0 + 23) - 0.5);
+    const [f1, f2, id] = V(x, y), e = 1 - sst(0, 2.2, f2 - f1), dots = D(x, y), hs = hash(id), clot = sst(0.45, 0.7, C(x, y)), t = (N(x, y) - 0.5) * 0.3 + (hs - 0.5) * 0.18;
+    let r = 0.31 + t + 0.05 * dots, g = 0.04 + t * 0.12 + 0.015 * dots, b = 0.06 + t * 0.1;
+    r = mix(r, 0.52, e * 0.32); g = mix(g, 0.27, e * 0.32); b = mix(b, 0.27, e * 0.32);
+    r = mix(r, 0.13, clot * 0.8); g = mix(g, 0.008, clot * 0.8); b = mix(b, 0.02, clot * 0.8);
+    return [r, g, b, 0.55 + 0.1 * dots - 0.3 * e - 0.15 * hs + 0.1 * clot]; });
 }
-function boneCanvas() {
-  const [c, x] = canvas(64); x.fillStyle = '#d9cdb2'; x.fillRect(0, 0, 64, 64);
-  for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(${150 + rnd() * 50 | 0},${120 + rnd() * 40 | 0},${90 + rnd() * 30 | 0},0.35)`; x.fillRect(rnd() * 64, rnd() * 64, 1 + rnd() * 2, 1 + rnd() * 2); }
-  const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(110,8,8,0.85)'); g.addColorStop(0.35, 'rgba(110,8,8,0.2)'); g.addColorStop(1, 'rgba(110,8,8,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  return c;
+function fatTex() {
+  const n = 256, V = voronoi(n, 8), N = fbm(n), B = vnoise(n, 6), Wp = fbm(n, 8);
+  const P = paint(n, (x0, y0) => {
+    const x = x0 + 9 * (Wp(x0, y0) - 0.5), y = y0 + 9 * (Wp(y0 + 37, x0 + 91) - 0.5);
+    const [f1, f2, id] = V(x, y), e = sst(0, 2.0, f2 - f1), t = (hash(id) - 0.5) * 0.1 + (N(x, y) - 0.5) * 0.22, bl = sst(0.5, 0.8, B(x, y));
+    let r = 0.85 + t * 0.5, g = 0.7 + t, b = 0.44 + t * 0.6; r = mix(0.76, r, e); g = mix(0.55, g, e); b = mix(0.32, b, e);
+    r = mix(r, 0.5, bl * 0.75); g = mix(g, 0.07, bl * 0.75); b = mix(b, 0.06, bl * 0.75);
+    return [r, g, b, 0.35 + 0.35 * e * Math.max(0, 1 - f1 / 7)];
+  });
+  vessels(P, 5, 'rgba(150,20,30,0.7)', 40, 1.4); return P;
+}
+function boneTex() {
+  const n = 128, N = fbm(n), B = vnoise(n, 5), D = vnoise(n, 64);
+  return paint(n, (x, y) => { const p = sst(0.72, 0.8, D(x, y)), bl = sst(0.5, 0.75, B(x, y)) * 0.9 + sst(0.6, 1, 1 - y / n) * 0.7, t = (N(x, y) - 0.5) * 0.12;
+    let r = 0.9 + t - p * 0.25, g = 0.85 + t - p * 0.3, b = 0.74 + t - p * 0.3; const k = Math.min(1, bl);
+    return [mix(r, 0.45, k), mix(g, 0.05, k), mix(b, 0.05, k), 0.6 - p * 0.4 + t]; });
+}
+function marrowTex() {
+  const n = 128, V = voronoi(n, 7);
+  return paint(n, (x, y) => { const [f1, f2] = V(x, y), e = 1 - sst(0, 1.6, f2 - f1), hole = sst(1.5, 4, f1);
+    return [mix(0.62, 0.3, hole) * (1 - e * 0.2) + e * 0.2, mix(0.36, 0.025, hole), mix(0.24, 0.03, hole), 0.7 - hole * 0.5 + e * 0.2]; });
+}
+function clothTex() {
+  const n = 128, N = fbm(n);
+  return paint(n, (x, y) => { const w = 0.5 + 0.5 * Math.sin(TAU * x / n * 32) * Math.sin(TAU * y / n * 32), t = (N(x, y) - 0.5) * 0.25;
+    const bl = sst(0.35, 0.6, N(x * 0.7 + 13, y * 0.7)); return [mix(0.25, 0.2, bl) + t * 0.3 + w * 0.03, mix(0.23, 0.04, bl) + t * 0.2 + w * 0.03, mix(0.16, 0.035, bl) + t * 0.15, 0.4 + w * 0.4]; });
+}
+function gutTex() {
+  const n = 512, N = fbm(n), B = fbm(n, 6);
+  const P = paint(n, (x, y) => { const t = (N(x, y) - 0.5) * 0.22, fold = 0.5 + 0.5 * Math.sin(TAU * x / n * 22 + 2 * Math.sin(TAU * y / n)), bl = sst(0.6, 0.75, B(x, y));
+    let r = 0.78 + t, g = 0.5 + t * 0.9 - fold * 0.03, b = 0.44 + t * 0.7 - fold * 0.02;
+    r = mix(r, 0.42, bl * 0.8); g = mix(g, 0.05, bl * 0.8); b = mix(b, 0.06, bl * 0.8);
+    return [r, g, b, 0.5 + 0.12 * fold + 0.25 * (N(x, y) - 0.5)]; });
+  vessels(P, 16, 'rgba(150,24,40,0.75)', 70, 2.2, Math.PI / 2);   // vasa recta: round the bowel (across its length)
+  vessels(P, 10, 'rgba(120,40,60,0.45)', 40, 1.2);
+  for (let i = 0; i < 6; i++) { P.x.fillStyle = 'rgba(228,196,120,0.6)'; P.x.beginPath(); P.x.ellipse(rnd() * n, rnd() * n, 10 + rnd() * 18, 5 + rnd() * 8, rnd() * 3, 0, 7); P.x.fill(); }
+  return P;
+}
+function colonTex() {
+  const n = 256, N = fbm(n), B = fbm(n, 5);
+  const P = paint(n, (x, y) => { const t = (N(x, y) - 0.5) * 0.2, band = sst(0.035, 0.0, Math.abs(y / n - 0.2)), bl = sst(0.6, 0.76, B(x, y));
+    let r = 0.72 + t, g = 0.56 + t, b = 0.5 + t * 0.8; r = mix(r, 0.88, band); g = mix(g, 0.82, band); b = mix(b, 0.7, band);
+    r = mix(r, 0.4, bl * 0.8); g = mix(g, 0.05, bl * 0.8); b = mix(b, 0.06, bl * 0.8);
+    return [r, g, b, 0.5 + band * 0.25 + 0.2 * (N(x, y) - 0.5)]; });
+  vessels(P, 8, 'rgba(140,30,50,0.6)', 40, 1.6, Math.PI / 2); return P;
+}
+function liverTex() {
+  const n = 256, V = voronoi(n, 8), N = fbm(n), B = vnoise(n, 5);
+  return paint(n, (x, y) => { const [f1, f2] = V(x, y), e = 1 - sst(0, 1.5, f2 - f1), t = (N(x, y) - 0.5) * 0.12, bl = sst(0.6, 0.85, B(x, y));
+    return [0.34 + t + e * 0.018 - bl * 0.12, 0.08 + t * 0.3 + e * 0.008 - bl * 0.045, 0.07 + t * 0.25 + e * 0.006 - bl * 0.035, 0.5 + e * 0.03 + t]; });
+}
+function lungTex() {
+  const n = 256, V = voronoi(n, 16), N = fbm(n), B = fbm(n, 5), S = vnoise(n, 96), Wp = fbm(n, 6);
+  return paint(n, (x0, y0) => { const x = x0 + 14 * (Wp(x0, y0) - 0.5), y = y0 + 14 * (Wp(y0 + 51, x0 + 13) - 0.5);
+    const [f1, f2] = V(x, y), e = 1 - sst(0, 1.6, f2 - f1), t = (N(x, y) - 0.5) * 0.24, bl = sst(0.58, 0.72, B(x, y)), soot = sst(0.8, 0.86, S(x, y)) * (0.4 + e * 0.6);
+    let r = 0.72 + t - e * 0.05, g = 0.48 + t * 0.9 - e * 0.05, b = 0.5 + t * 0.9 - e * 0.04;
+    r = mix(r, 0.45, bl * 0.8); g = mix(g, 0.07, bl * 0.8); b = mix(b, 0.1, bl * 0.8); r = mix(r, 0.12, soot); g = mix(g, 0.1, soot); b = mix(b, 0.11, soot);
+    return [r, g, b, 0.55 - e * 0.25 + 0.2 * (N(x, y) - 0.5)]; });
+}
+function kidneyTex() {
+  const n = 128, N = fbm(n);
+  return paint(n, (x, y) => { const t = (N(x, y) - 0.5) * 0.14; return [0.33 + t, 0.1 + t * 0.4, 0.08 + t * 0.3, 0.5 + t]; });
+}
+
+// ---------------------------------------------------------------- geometry
+function tubeGeo(pts, rFn, segs, radial, uvLen) {   // tube along a curve, radius rFn(s 0..1, theta), uv.x along the length (every uvLen m)
+  const curve = new THREE.CatmullRomCurve3(pts), F = curve.computeFrenetFrames(segs, false), L = curve.getLength(), pos = [], uv = [], idx = [];
+  for (let i = 0; i <= segs; i++) { const s = i / segs, P = curve.getPointAt(s), N = F.normals[i], B = F.binormals[i];
+    for (let j = 0; j <= radial; j++) { const th = j / radial * TAU, r = rFn(s, th), c = Math.cos(th), sn = Math.sin(th);
+      pos.push(P.x + (N.x * c + B.x * sn) * r, P.y + (N.y * c + B.y * sn) * r, P.z + (N.z * c + B.z * sn) * r); uv.push(s * L / uvLen, j / radial); } }
+  for (let i = 0; i < segs; i++) for (let j = 0; j < radial; j++) { const a = i * (radial + 1) + j, b = a + radial + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  g.computeVertexNormals(); g.center(); return g;
+}
+function coil(n, step, turn, lift) { const pts = []; let p = new THREE.Vector3(), a = rnd() * TAU, b = 0; for (let i = 0; i < n; i++) { a += turn * (0.6 + rnd() * 0.8); b += (rnd() - 0.5) * lift; pts.push(p.clone()); p = p.clone().add(new THREE.Vector3(Math.cos(a) * step, Math.sin(b) * step * 0.5, Math.sin(a) * step)); } return pts; }
+function blob(sx, sy, sz, amp, shape) {   // smooth organ body: displaced sphere, shape(v) may reshape the unit sphere first
+  const g = new THREE.BoxGeometry(2, 2, 2, 20, 20, 20), p = g.attributes.position, N = [0, 1, 2].map(() => [rnd() * 9, rnd() * 9, rnd() * 9, 2 + rnd() * 2]);
+  for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i).normalize(); shape?.(_v);
+    let k = 1; for (const [a, b, c, f] of N) k += amp * Math.sin(_v.x * f + a) * Math.sin(_v.y * f + b) * Math.sin(_v.z * f + c) / N.length;
+    p.setXYZ(i, _v.x * sx * k, _v.y * sy * k, _v.z * sz * k); }
+  return smoothN(g);
+}
+function smoothN(g) {   // vertex normals averaged over coincident vertices (cube-sphere face seams)
+  g.computeVertexNormals(); const p = g.attributes.position, nr = g.attributes.normal, acc = new Map(), key = i => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
+  for (let i = 0; i < p.count; i++) { const k = key(i), a = acc.get(k) || [0, 0, 0]; a[0] += nr.getX(i); a[1] += nr.getY(i); a[2] += nr.getZ(i); acc.set(k, a); }
+  for (let i = 0; i < p.count; i++) { const a = acc.get(key(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; nr.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+  return g;
+}
+function twoSided(g, test) {   // non-indexed copy, triangles passing test(centroid) in group 1 (fat / skin side of a flesh chunk)
+  g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, uv = g.attributes.uv, nrm = g.attributes.normal, n = p.count / 3, A = [], B = [];
+  for (let t = 0; t < n; t++) { _v.set(0, 0, 0); for (let k = 0; k < 3; k++) _v.add(_w.fromBufferAttribute(p, t * 3 + k)); _v.multiplyScalar(1 / 3); (test(_v) ? B : A).push(t); }
+  const out = new THREE.BufferGeometry(), cp = (src, sz) => { const a = new Float32Array(p.count * sz); let o = 0; for (const t of [...A, ...B]) for (let k = 0; k < 3; k++) for (let c = 0; c < sz; c++) a[o++] = src.array[(t * 3 + k) * sz + c]; return new THREE.Float32BufferAttribute(a, sz); };
+  out.setAttribute('position', cp(p, 3)); out.setAttribute('normal', cp(nrm, 3)); if (uv) out.setAttribute('uv', cp(uv, 2));
+  out.addGroup(0, A.length * 3, 0); out.addGroup(A.length * 3, B.length * 3, 1); return out;
+}
+function stumpGeos() {
+  // unit radius, +Y = out of the body.  One smooth torn muscle mass (bundles pulled out to different lengths = soft lobes on a
+  // domed core), the yellow fat layer under the skin as a ring, the sleeve torn ragged and flaring, soaked dark; the long bone
+  // through the middle, its end splintered, red marrow inside.  Each part keeps smooth normals (computed indexed, then merged).
+  const muscle = [], fat = [], cloth = [], bone = [], marrow = [];
+  const dome = new THREE.SphereGeometry(0.9, 56, 18, 0, TAU, 0, Math.PI / 2), bumps = [];
+  for (let i = 0; i < 10; i++) { const a = rnd() * TAU, t = Math.acos(1 - rnd() * 0.75); bumps.push([Math.sin(t) * Math.cos(a), Math.cos(t), Math.sin(t) * Math.sin(a), 0.06 + rnd() * 0.2, 0.24 + rnd() * 0.18, rnd() * 9]); }
+  { const p = dome.attributes.position; for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i); _w.copy(_v).normalize(); let hgt = 0;
+      for (const [x, y, z, A, sg, ph] of bumps) { const d2 = (_w.x - x) ** 2 + (_w.y - y) ** 2 + (_w.z - z) ** 2; hgt += A * Math.exp(-d2 / (sg * sg)) * (1 + 0.18 * Math.sin(_w.x * 23 + ph) * Math.sin(_w.z * 19 + ph)); }
+      const rim = sst(0.0, 0.25, _w.y); p.setXYZ(i, _v.x * (1 - 0.06 * rim), _v.y * 0.36 + hgt * rim + 0.02 * Math.sin(_w.x * 31) * Math.sin(_w.z * 27) * rim, _v.z * (1 - 0.06 * rim)); } }
+  { const p = dome.attributes.position, uv = dome.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 0.5 + 0.5, p.getZ(i) * 0.5 + 0.5); }   // (cut face seen from outside: planar)
+  muscle.push(dome);
+  const ring = new THREE.LatheGeometry([new THREE.Vector2(0.88, -0.04), new THREE.Vector2(1.0, -0.04), new THREE.Vector2(1.03, 0.03), new THREE.Vector2(0.98, 0.08), new THREE.Vector2(0.9, 0.06)], 48); { const p = ring.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.06) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, p.getY(i) + 0.03 * Math.sin(a * 5 + 1) + 0.02 * Math.sin(a * 13)); } }
+  fat.push(ring);
+  const sl = new THREE.CylinderGeometry(1.05, 1.04, 1, 48, 6, true), rag = []; for (let j = 0; j <= 48; j++) rag.push(rnd());
+  { const p = sl.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), j = Math.round((a + Math.PI) / TAU * 48) % 48, t = p.getY(i) + 0.5;
+      const len = 0.06 + 0.1 * (0.5 + 0.5 * Math.sin(a * 3 + 2)) + 0.26 * Math.pow(rag[j] * 0.6 + rag[(j + 1) % 48] * 0.4, 2.5), fl = 1 + 0.12 * t * t * (0.4 + rag[(j + 7) % 48]);
+      p.setXYZ(i, p.getX(i) * fl + 0.015 * Math.sin(t * 9 + a * 7), -0.5 + t * (len + 0.34), p.getZ(i) * fl); } }
+  cloth.push(sl);
+  const L = 0.75 + rnd() * 0.2, spike = j => ((j * 7) % 5 === 0 ? 0.14 + rnd() * 0.16 : (rnd() - 0.7) * 0.1);
+  const outer = new THREE.CylinderGeometry(0.25, 0.27, L, 16, 2, true), inner = new THREE.CylinderGeometry(0.16, 0.17, L, 16, 2, true), sp = []; for (let j = 0; j <= 16; j++) sp.push(spike(j)); sp[16] = sp[0];
+  for (const g of [outer, inner]) { const p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) > L * 0.49) { const a = Math.atan2(p.getZ(k), p.getX(k)), j = Math.round((a + Math.PI) / TAU * 16) % 16; p.setY(k, p.getY(k) + sp[j]); } g.translate(0, L / 2 - 0.08, 0); }
+  const cap = new THREE.RingGeometry(0.16, 0.26, 16, 1); cap.rotateX(-Math.PI / 2); cap.translate(0, L - 0.1, 0);
+  const pith = new THREE.CircleGeometry(0.165, 16); pith.rotateX(-Math.PI / 2); pith.translate(0, L * 0.55, 0);
+  bone.push(outer, cap); marrow.push(inner, pith);
+  const out = {}; for (const [k, list] of Object.entries({ muscle, fat, cloth, bone, marrow })) out[k] = mergeGeometries(list.map(g => { g.computeVertexNormals(); return g.toNonIndexed(); }));
+  return out;
 }
 
 let KIT = null;
-function kit() {
+export function goreKit() {
   if (KIT) return KIT;
   SEED = 4242;
-  const fc = fleshCanvas(), gc = gutCanvas();
-  const wet = (map, bump, rough, color = 0xffffff) => new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.2, roughness: rough, metalness: 0, color, side: THREE.DoubleSide });
-  const flesh = wet(tex(fc), bumpOf(fc), 0.3), gut = wet(tex(gc), bumpOf(gc), 0.24);
-  const liver = wet(tex(organCanvas('#3c0b10', 'rgba(15,0,4,A)', 220)), null, 0.22), lung = wet(tex(organCanvas('#a86068', 'rgba(70,10,20,A)', 420)), null, 0.42);
-  const bone = new THREE.MeshStandardMaterial({ map: tex(boneCanvas()), roughness: 0.55 });
+  const wet = (P, nk, rough, cc, ccr = 0.12, rep = 1, ns = 1) => { const m = new THREE.MeshPhysicalMaterial({ map: tex(P.c, rep), normalMap: normalOf(P, nk), roughness: rough, metalness: 0, clearcoat: cc, clearcoatRoughness: ccr, side: THREE.DoubleSide });
+    m.normalMap.repeat.set(rep, rep); m.normalScale.set(ns, ns); return m; };
+  const muscle = wet(muscleTex(), 5, 0.55, 0.38, 0.22), muscleX = wet(muscleXTex(), 5, 0.55, 0.42, 0.2, 2), fat = wet(fatTex(), 2.5, 0.45, 0.55, 0.2, 2), bone = wet(boneTex(), 3, 0.5, 0.35, 0.3), marrow = wet(marrowTex(), 4, 0.4, 0.8, 0.15);
+  const cloth = wet(clothTex(), 3, 0.75, 0.25, 0.35, 3);
+  const gut = wet(gutTex(), 3, 0.38, 0.75, 0.14), colon = wet(colonTex(), 3, 0.4, 0.7, 0.16), liver = wet(liverTex(), 1, 0.35, 0.65, 0.16), lung = wet(lungTex(), 3, 0.65, 0.3, 0.3), kidney = wet(kidneyTex(), 1, 0.35, 0.65, 0.16);
   const drop = new THREE.MeshStandardMaterial({ color: 0x3a0005, roughness: 0.18, metalness: 0.05 });
-  // stump: flesh dome bulging out of the cut (+Y out), jagged, shreds of skin / cloth round the rim; bone end through the middle
-  const dome = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2); { const p = dome.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 + (y > 0.05 ? (rnd() - 0.4) * 0.35 : 0); p.setXYZ(i, p.getX(i) * (y > 0.05 ? k : 1.04), y * 0.42 * k, p.getZ(i) * (y > 0.05 ? k : 1.04)); } dome.computeVertexNormals(); }
-  const shreds = []; for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + rnd() * 0.5, h = 0.25 + rnd() * 0.45, g = new THREE.ConeGeometry(0.16 + rnd() * 0.12, h, 4, 1, true);
-    g.translate(0, h / 2, 0); g.rotateX(-0.5 - rnd() * 0.5); g.rotateY(-a + Math.PI / 2); g.translate(Math.cos(a) * 0.95, 0.02, Math.sin(a) * 0.95); shreds.push(g); }
-  const stumpGeo = mergeGeometries([dome.toNonIndexed(), ...shreds.map(g => g.toNonIndexed())]);
-  const boneGeo = new THREE.CylinderGeometry(0.2, 0.25, 0.75, 9, 2, true); { const p = boneGeo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.3) p.setY(i, p.getY(i) + (rnd() - 0.5) * 0.3); boneGeo.translate(0, 0.25, 0); boneGeo.computeVertexNormals(); }
-  // organs
-  const guts = [0, 1, 2].map(k => { const pts = []; let p = new THREE.Vector3(), a = rnd() * 6.3, b = 0;
-    for (let i = 0; i < 12; i++) { a += 0.9 + rnd() * 0.9; b += (rnd() - 0.5) * 0.8; pts.push(p.clone()); p = p.clone().add(new THREE.Vector3(Math.cos(a) * 0.07, Math.sin(b) * 0.03, Math.sin(a) * 0.07)); }
-    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 72, 0.017 + k * 0.003, 8, false); g.center(); return g; });
-  const lump = (sx, sy, sz, n) => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position;
-    const f = [rnd() * 9, rnd() * 9, rnd() * 9];
-    for (let i = 0; i < p.count; i++) { _v.fromBufferAttribute(p, i); const k = 1 + n * (Math.sin(_v.x * 3 + f[0]) * Math.sin(_v.y * 4 + f[1]) * Math.sin(_v.z * 3 + f[2]) + (rnd() - 0.5) * 0.4); p.setXYZ(i, _v.x * sx * k, _v.y * sy * k, _v.z * sz * k); }
-    g.computeVertexNormals(); return g; };
-  const liverGeo = lump(0.09, 0.035, 0.065, 0.25), lungGeo = lump(0.07, 0.05, 0.06, 0.3), chunks = [0, 1, 2, 3].map(() => lump(0.025 + rnd() * 0.02, 0.018 + rnd() * 0.015, 0.022 + rnd() * 0.02, 0.45));
+  const stumpGeo = stumpGeos();
+  // organs (real sizes): small bowel ~2.8 cm across, ~70 cm loops; colon ~5 cm with haustra pouches and the taenia band;
+  // a torn liver lobe ~16 cm; a piece of lung ~13 cm; a kidney ~11 cm; muscle chunks with skin / fat on one side
+  const bowel = [0, 1].map(k => { const ph = rnd() * 9; return tubeGeo(coil(16 + k * 4, 0.055, 0.95, 1.1), (s, th) => 0.0135 * (1 + 0.07 * Math.sin(s * 70 + ph) + 0.05 * Math.sin(th * 3 + s * 30)) * (s < 0.03 || s > 0.97 ? 0.75 : 1), 180, 12, 0.12); });
+  const colonGeo = tubeGeo(coil(7, 0.06, 0.5, 0.6), (s, th) => 0.025 * (1 + 0.17 * Math.abs(Math.sin(s * 22))) * (1 - 0.12 * Math.exp(-((th - 1.26) ** 2) / 0.04)), 90, 16, 0.3);
+  const liverGeo = blob(0.085, 0.034, 0.062, 0.1, v => { v.y *= 0.22 + 0.78 * sst(1.15, -0.7, v.x); v.y += 0.12 * (1 - v.x * v.x); });
+  const lungGeo = blob(0.065, 0.04, 0.055, 0.3, v => { v.y *= v.y < 0 ? 0.55 : 1; }), kidneyGeo = blob(0.055, 0.03, 0.026, 0.05, v => { v.x += 0.32 * Math.exp(-(v.y * v.y) / 0.12) * Math.max(0, -v.x); });
+  const chunks = [0, 1, 2, 3].map(() => { const sy = 0.018 + rnd() * 0.012; return twoSided(blob(0.03 + rnd() * 0.025, sy, 0.025 + rnd() * 0.02, 0.5), c => c.y > sy * 0.7); });
   const dropGeo = new THREE.SphereGeometry(1, 6, 4);
-  return KIT = { flesh, gut, liver, lung, bone, drop, stumpGeo, boneGeo, guts, liverGeo, lungGeo, chunks, dropGeo };
+  return KIT = { muscle, muscleX, fat, bone, marrow, cloth, gut, colon, liver, lung, kidney, drop, stumpGeo, bowel, colonGeo, liverGeo, lungGeo, kidneyGeo, chunks, dropGeo, flesh: muscle };
 }
+const kit = goreKit;
 
-function stump(r) {
+export function stump(r) {
   const K = kit(), g = new THREE.Group(); g.name = 'gore_stump';
-  const f = new THREE.Mesh(K.stumpGeo, K.flesh), b = new THREE.Mesh(K.boneGeo, K.bone);
-  f.scale.setScalar(r); b.scale.set(r, r * 0.9, r); f.castShadow = b.castShadow = true; g.add(f, b); return g;
+  for (const k of ['muscle', 'fat', 'cloth', 'bone', 'marrow']) { const m = new THREE.Mesh(K.stumpGeo[k], k === 'muscle' ? K.muscleX : K[k]); m.castShadow = k !== 'marrow'; m.scale.setScalar(r); g.add(m); }
+  return g;
 }
 
 // ---------------------------------------------------------------- cutting a limb out of the posed soldier mesh
@@ -229,13 +374,13 @@ export class Gore {
   eviscerate(s, at, Z) {
     const K = kit(), sp = s.model.getObjectByName('Spine'); if (!sp) return;
     const c = sp.getWorldPosition(new THREE.Vector3()), out = _u.copy(c).sub(at); out.y = Math.max(0.3, out.y); out.normalize();
-    const list = [[K.guts[0], K.gut], [K.guts[1], K.gut], [Math.random() < 0.5 ? K.guts[2] : K.liverGeo, Math.random() < 0.5 ? K.gut : K.liver], [K.lungGeo, K.lung],
-      ...K.chunks.map(g => [g, K.flesh]), ...K.chunks.slice(0, 2 + (Math.random() * 3 | 0)).map(g => [g, K.flesh])];
+    const R = Math.random, skin = [K.muscle, K.fat], list = [[K.bowel[0], K.gut], [K.bowel[1], K.gut], [K.colonGeo, K.colon], R() < 0.6 ? [K.liverGeo, K.liver] : [K.kidneyGeo, K.kidney],
+      ...(R() < 0.5 ? [[K.lungGeo, K.lung]] : []), ...K.chunks.map(g => [g, skin]), ...K.chunks.slice(0, 1 + (R() * 3 | 0)).map(g => [g, skin])];
     for (const [geo, mat] of list) {
       const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.position.copy(c).add(_v.set((Math.random() - 0.5) * 0.2, (Math.random() - 0.3) * 0.2, (Math.random() - 0.5) * 0.2));
       m.quaternion.setFromEuler(new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6));
       const v = out.clone().multiplyScalar((2 + Math.random() * 5) * Math.min(2, 1 / Math.max(Z, 0.5))); v.x += (Math.random() - 0.5) * 3; v.z += (Math.random() - 0.5) * 3; v.y = Math.min(v.y, 3) + 1.2 + Math.random() * 2.5;
-      this.addGib(m, v, 4 + Math.random() * 12, { bleed: geo === K.liverGeo || mat === K.flesh ? 1 : 0.5 });
+      this.addGib(m, v, 4 + Math.random() * 12, { bleed: geo === K.liverGeo || mat === skin ? 1 : 0.5 });
     }
     for (let i = 0; i < 2; i++) s.dmg?.addWound?.('torso', null, { dead: true, big: true });
     for (let i = 0; i < 24; i++) this.drop(c, _v.copy(out).multiplyScalar(2 + Math.random() * 4).add(_w.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2.5, (Math.random() - 0.5) * 3)));

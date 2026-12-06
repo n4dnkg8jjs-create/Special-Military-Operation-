@@ -198,6 +198,18 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   Fleck tone (tools/blender/soldiers/fleck_tone.py, applied to soldier_ua.glb ONLY - EMR's pale pixels are its pattern): near-white
   MultiCam flecks in the atlas cloth pulled toward the surround (a guess at the owner's 'sharp triangles' - no shard geometry found
   at LOD0; ask for a photo if it persists). Gore gibs fly in ~1/30 s substeps; launch height capped (a shin went 20 m up).
+- Session 8 (on main): no earth clods in explosions (particles.js: shards only; thrown earth = the soil jets). Anim v15
+  (tools/blender/soldiers/twist_rebake.py, idempotent, applied): hand roll about the forearm re-chosen per frame among its 360 deg
+  branches (DP, continuous, +-150 where possible) = no hand spinning round between grips; ArmTwist / ForeArmTwist / Elbow / Shoulder
+  helpers re-derived with NO fade (the old 100-180 deg fade left supinated grips wrung at the wrist); soldierPose.js driveTwist
+  keeps the runtime twist continuous too (cont()). atgm_pack_stugna's right hand still spans > 360 deg: needs re-posing.
+  Gore kit v2 (gore.js goreKit(): procedural seamless textures + normal maps, cube-sphere organs with smoothed normals, torn stump =
+  lobed muscle cross-section + fat ring + ragged soaked sleeve + splintered bone / marrow); tools/dev/organs.html = studio sheet of
+  every organ (`?cell=N`), render with VW/VH env on pvgame.mjs; goretest.mjs: ORGANS=1 forces an evisceration, T = sim seconds,
+  close-ups <out>_<k>_{body,stump,limb,organ,spread}.jpg (camera placed directly: the RTS camera's near plane is 0.5 m).
+  city.clearPlants(x, z, r): grass clumps zeroed inside a new crater. Gear: armor_groin is half-rigid now (gear_skin.py, like the
+  kneepads); a cloth 'tuck' under the vest was tried and measured no better (dropped). Remaining gear clipping per gearclip is mostly
+  ARMS through the front / side pouches and the groin flap in aim_crouch / aim_stand / run_rifle = pose work, not weights.
 - The soldier GLBs cannot be rebuilt in a fresh container (tools/blender/soldiers/.cache has no body.pkl): patch the shipped GLB
   (band_weights.py, mount_legfix.py) or add runtime meshes (sling_shoulder.json) instead.
 - Owner's queue (his words, Nov 2026; DONE since: CI units, dugout entrances, tile maps + new map types, defence system): CI-point special units - "model the CI vehicles using references" (VDV platoons,

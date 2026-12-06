@@ -38,7 +38,7 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 const _u = new THREE.Vector3(), _w = new THREE.Vector3(), _lat = new THREE.Vector3(), _tg = new THREE.Vector3(), _hq = new THREE.Quaternion(), _m = new THREE.Matrix4(), _UP = new THREE.Vector3(0, 1, 0);
 const BONES = ['Spine', 'Spine1', 'Neck', 'Head', 'RightArm', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftShoulder', 'RightShoulder', 'LeftUpLeg', 'RightUpLeg'];
 // twist helpers (twist.py): ArmTwist = -C_ARM x the upper arm's twist, ForeArmTwist = K_FORE x the hand's twist about the forearm,
-// both faded out from 100 to 180 deg (where a rotation's twist is ill-defined); arms_v2: ElbowHelper = half the ForeArm local,
+// (v15: followed continuously, no fade - twist_rebake.py bakes the clips the same way); arms_v2: ElbowHelper = half the ForeArm local,
 // ShoulderHelper = half of (Arm x ArmTwist) - the joint rings ride them instead of collapsing in a two-bone blend
 const TW_C_ARM = 0.5, TW_K_FORE = (2 / 3 - 1 / 3) / (1 - 1 / 3), ELBOW_MAX = 150 * Math.PI / 180;   // arms_v2: forearm thirds
 const _tq = new THREE.Quaternion();
@@ -48,7 +48,7 @@ function twistOf(q, ax) {   // signed twist (rad, wrapped) of local rotation q a
   return a;
 }
 function halfRot(q) { if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); q.w += 1; return q.normalize(); }
-function twFade(a) { const t = THREE.MathUtils.clamp((Math.abs(a) - 1.745) / 1.396, 0, 1); return 1 - t * t * (3 - 2 * t); }
+function cont(r, k, a, fresh) { if (fresh && r[k] != null) a += 2 * Math.PI * Math.round((r[k] - a) / (2 * Math.PI)); a = THREE.MathUtils.clamp(a, -3.67, 3.67); r[k] = a; return a; }   // (+-210 deg)
 // per side: bones + rest axes (bind pose = identity locals, so a child's bind translation is its parent's bone axis)
 function armRig(m) {
   const out = [];
@@ -65,8 +65,11 @@ function armRig(m) {
 export function driveTwist(s) {
   const R = s.armRig || (s.armRig = s.model ? armRig(s.model) : []);
   for (const r of R) {
-    if (r.at) { const a = twistOf(r.arm.quaternion, r.u0); r.at.quaternion.setFromAxisAngle(r.u0, -TW_C_ARM * a * twFade(a)); }
-    if (r.ft) { const a = twistOf(r.hand.quaternion, r.f0); r.ft.quaternion.setFromAxisAngle(r.f0, TW_K_FORE * a * twFade(a)); }
+    // anim v15: twist followed continuously from the last call (the 360 deg branch nearest it), no fade - a palm-up grip is
+    // ~150-180 deg from the bind pose and the forearm must carry half of it (fading it out wrung the whole roll at the wrist)
+    const now = performance.now(), fresh = now - (r.tT || 0) < 300; r.tT = now;
+    if (r.at) { const a = cont(r, 'ta', twistOf(r.arm.quaternion, r.u0), fresh); r.at.quaternion.setFromAxisAngle(r.u0, -TW_C_ARM * a); }
+    if (r.ft) { const a = cont(r, 'th', twistOf(r.hand.quaternion, r.f0), fresh); r.ft.quaternion.setFromAxisAngle(r.f0, TW_K_FORE * a); }
     // arms_v2 joint volume helpers: half way between the bones meeting at the elbow / shoulder (twist.py half())
     if (r.el) halfRot(r.el.quaternion.copy(r.fore.quaternion));
     if (r.sh && r.at) halfRot(r.sh.quaternion.copy(r.arm.quaternion).multiply(r.at.quaternion));

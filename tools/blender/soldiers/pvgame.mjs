@@ -20,7 +20,7 @@ const [target, out, extra = '', waitMs = '0'] = process.argv.slice(2);
 const url = target.startsWith('page:') ? `http://localhost:${port}${target.slice(5)}`
   : `http://localhost:${port}/tools/preview.html?glb=/${target}&${extra}`;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1400, height: 800 } });
+const page = await browser.newPage({ viewport: { width: +(process.env.VW || 1400), height: +(process.env.VH || 800) } });
 page.on('console', m => { if (/404|GPU stall|GroupMarkerNotSet/.test(m.text())) return; if (m.type() === 'error' || m.type() === 'warning' || process.env.VERBOSE) console.log('[page]', m.type(), m.text()); });
 page.on('pageerror', e => console.log('[pageerror]', e.stack || e.message));
 await page.goto(url);

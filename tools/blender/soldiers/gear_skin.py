@@ -90,7 +90,7 @@ def main():
                     v = ri[lab[ri] == L]
                     w = np.exp(-np.clip(dist[v] - dist[v].min(), 0, None) / 0.02)       # (the side lying on the body counts most)
                     avg = (under[v] * w[:, None]).sum(0) / w.sum()
-                    new[v] = 0.5 * avg + 0.5 * under[v] if part[v[0]] == 'kneepads' else avg   # (kneepads: half rigid - a hard shell on a bending knee)
+                    new[v] = 0.5 * avg + 0.5 * under[v] if part[v[0]] in ('kneepads', 'armor_groin') else avg   # (kneepads: half rigid - a hard shell on a bending knee; groin flap: hangs from the belt, the thighs push it)
             # write back per primitive (4 strongest joints, ubyte / ushort / float as stored)
             for k, p in enumerate(me['primitives']):
                 A_ = p['attributes']

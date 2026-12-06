@@ -319,10 +319,9 @@ export class FX {
     for (let i = 0; i < N(3); i++) S.spawn({ x: pos.x + (R() - .5) * 2 * p, y: pos.y + 0.8 + R() * 1.5 * p, z: pos.z + (R() - .5) * 2 * p, vx: (R() - .5) * 0.8, vy: 0.35 + R() * 0.5, vz: (R() - .5) * 0.8, life: 10 + R() * 6, size0: 3.5 * p, size1: (9 + R() * 3) * p, r: 0.25, g: 0.235, b: 0.22, a0: 0.42, a1: 0, drag: 0.5, wind: W, fadeIn: 1.4 });
     // a few glowing fragments (hardly seen by day)
     for (let i = 0; i < N(7); i++) this.glow.spawn({ x: pos.x, y: pos.y + 0.3, z: pos.z, vx: (R() - .5) * 46, vy: R() * 26, vz: (R() - .5) * 46, life: 0.18 + R() * 0.32, size0: 0.045, size1: 0.025, stretch: 0.6, r: 1, g: 0.62, b: 0.28, a0: 2.6, a1: 0, grav: 9.8, drag: 0.7 });
-    // fragments, scaled by the charge: casing splinters (2-8 cm, fast, mostly low and flat out), earth clods from a ground
-    // burst (3-12 cm)
+    // casing splinters, scaled by the charge (2-8 cm, fast, mostly low and flat out). No solid earth clods: thrown earth is the
+    // jets of soil above (owner: the low-poly dirt lumps did not fit the game)
     for (let i = 0; i < Math.round(10 * p); i++) { const a = R() * 6.28, v = (12 + R() * 22) * sp; this.fragment('shard', pos.x, pos.y + 0.3, pos.z, Math.cos(a) * v, 2 + R() * 9 * sp, Math.sin(a) * v, (0.02 + R() * 0.06) * Math.min(1.6, sp)); }
-    if (ground) for (let i = 0; i < Math.round(9 * p); i++) { const a = R() * 6.28, v = (2 + R() * 7) * sp; this.fragment('clod', pos.x + (R() - .5) * p, pos.y + 0.3, pos.z + (R() - .5) * p, Math.cos(a) * v, (5 + R() * 9) * sp, Math.sin(a) * v, (0.03 + R() * 0.09) * Math.min(1.5, sp)); }
     this.light(new THREE.Vector3(pos.x, pos.y + 1.6, pos.z), 0xffbe78, 120 * p, 34 * p, 0.17);
   }
   collapseDust(pos, w, d, h) {

@@ -6,14 +6,14 @@ const server = http.createServer((req, res) => { const p = path.join(root, decod
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const [map, out, rad = '9', dist = '1.2'] = process.argv.slice(2);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--js-flags=--max-old-space-size=4096'] });
-const p = await b.newPage({ viewport: { width: 1100, height: 620 } });
+const p = await b.newPage({ viewport: { width: 1400, height: 800 } });
 await p.addInitScript(() => { localStorage.setItem('smo_noaudio', '1'); });
 p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
 await p.goto(`http://127.0.0.1:${server.address().port}/index.html?autostart&quality=medium&map=${map}`);
 console.log('loading'); await p.waitForFunction(() => window.game?.phase === 'deploy', null, { timeout: 500000 }); console.log('deploy');
 await p.evaluate(() => { for (const e of document.querySelectorAll('#hud, .hud, #dock, #topbar, .dock, #deploy-bar')) e.style.display = 'none'; game.startBattle(); });
 for (let i = 0; i < 20; i++) await p.evaluate(() => game.update(0.05)); console.log('battle');
-const info = await p.evaluate(([rad, dist]) => {
+const info = await p.evaluate(([rad, dist, org]) => {
   const sq = game.squads.find(q => q.side === 'player' && q.soldiers.filter(s => s.alive && !s.inside && !s.inBuilding && !s.aboard).length >= 3);
   const s = sq.soldiers.find(s => s.alive && !s.inside && !s.inBuilding && !s.aboard);
   const at = s.pos.clone(); at.x += dist; at.y = game.city.groundHeight(at.x, at.z) + 0.2;
@@ -21,19 +21,33 @@ const info = await p.evaluate(([rad, dist]) => {
   for (let i = 0; i < 3; i++) game.update(0.05);
   game.combat.explode(at, 2.0, null, [120, 300], +rad);
   window.__goreS = s;
+  if (org && !game.gore.gibs.some(g => !g.cutLocal)) game.gore.eviscerate(s, at, 0.45);   /* (ORGANS=1: make sure the organ shots have organs) */
   return { name: s.name, state: s.state, gibs: game.gore.gibs.length, cut: s.gore ? [...s.gore.cut] : null, drops: game.gore.drops.length };
-}, [+rad, +dist]);
+}, [+rad, +dist, !!process.env.ORGANS]);
 console.log(JSON.stringify(info));
-const shots = [[0.3, 'body', 6], [4, 'body', 3.2], [4, 'gib', 2.2], [4, 'gib2', 2.2]];
-let t = 0, k = 0;
-for (const [ts, what, dist] of shots) {
-  while (t < ts) { await p.evaluate(() => game.update(0.05)); t += 0.05; }
-  const img = await p.evaluate(([what, dist]) => {
-    const s = window.__goreS, c = game.cam, G = game.gore.gibs, o = what === 'gib' ? G[0]?.obj : what === 'gib2' ? (G[1] || G[0])?.obj : null;
-    const hp = s.model.getObjectByName('Spine').getWorldPosition(new s.pos.constructor()), P = o ? o.position : hp;
-    c.tFocus.set(P.x, P.y, P.z); c.focus.copy(c.tFocus); c.tDist = c.dist = dist; c.tPitch = c.pitch = 0.55; c.tYaw = c.yaw = 0.9;
-    game.renderer.render(0.016, performance.now() / 1000); game.renderer.render(0.016, performance.now() / 1000); return game.renderer.r.domElement.toDataURL('image/jpeg', 0.9); }, [what, dist]);
-  fs.writeFileSync(`${out}_${k++}.jpg`, Buffer.from(img.split(',')[1], 'base64'));
+// close-ups after the smoke has thinned (the smoke system is hidden for the frame): overview, stump on the body, the nearest limb,
+// an organ, the organ spread.  Files <out>_<k>_<what>.jpg; T=<s> sim seconds first (default 5)
+const T = +(process.env.T || 5), shots = ['body', 'stump', 'limb', 'organ', 'spread'];
+for (let t = 0; t < T; t += 0.05) await p.evaluate(() => game.update(0.05));
+let k = 0;
+for (const what of shots) {
+  const img = await p.evaluate((what) => {
+    const s = window.__goreS, c = game.cam, G = game.gore.gibs, V = s.pos.constructor, limbs = G.filter(g => g.cutLocal), orgs = G.filter(g => !g.cutLocal);
+    let P = s.model.getObjectByName('Spine').getWorldPosition(new V()), d = 2.6, pitch = 0.62;
+    let dir = null;
+    if (what === 'stump') { const all = (s.goreObjs || []).filter(o => o.name === 'gore_stump'), st = all.find(o => /Leg/.test(o.parent?.name || '')) || all[0]; if (!st) return null;
+      P = st.getWorldPosition(new V()); d = 0.42; dir = new V(0, 1, 0).applyQuaternion(st.getWorldQuaternion(game.renderer.camera.quaternion.clone())); dir.y = Math.max(dir.y, 0) + 0.5; dir.normalize(); }
+    if (what === 'limb') { if (!limbs[0]) return null; P = limbs[0].obj.position; d = 0.75; pitch = 0.7; }
+    if (what === 'organ') { const o = orgs.find(g => g.obj.geometry.attributes.position.count > 2000) || orgs[0]; if (!o) return null; P = o.obj.position; d = 0.45; pitch = 0.75; }
+    if (what === 'spread') { if (!orgs.length) return null; P = new V(); orgs.forEach(g => P.add(g.obj.position)); P.multiplyScalar(1 / orgs.length); d = 2.2; pitch = 0.85; }
+    /* the RTS camera keeps 1.2-1.6 m above its focus and a 0.5 m near plane: place the render camera directly for close-ups */
+    const cm = game.renderer.camera, yaw = 0.9, n0 = cm.near; cm.near = 0.03; cm.updateProjectionMatrix();
+    game.city.clearPlants(P.x, P.z, 1.6);   /* (test only: no grass blades between the lens and a close-up) */
+    if (dir) cm.position.copy(P).addScaledVector(dir, d); else cm.position.set(P.x + Math.sin(yaw) * Math.cos(pitch) * d, P.y + Math.sin(pitch) * d, P.z + Math.cos(yaw) * Math.cos(pitch) * d); cm.lookAt(P.x, P.y, P.z); cm.updateMatrixWorld();
+    const sm = game.fx.smoke.mesh; sm.visible = false;
+    game.renderer.render(0.016, performance.now() / 1000); game.renderer.render(0.016, performance.now() / 1000);
+    const u = game.renderer.r.domElement.toDataURL('image/jpeg', 0.92); sm.visible = true; cm.near = n0; cm.updateProjectionMatrix(); return u; }, what);
+  if (img) fs.writeFileSync(`${out}_${k}_${what}.jpg`, Buffer.from(img.split(',')[1], 'base64')); k++;
 }
 console.log(JSON.stringify(await p.evaluate(() => ({ gibs: game.gore.gibs.map(g => [g.asleep, g.obj.position.toArray().map(v => +v.toFixed(2)), +(g.obj.position.y - game.city.groundHeight(g.obj.position.x, g.obj.position.z)).toFixed(3)]), drops: game.gore.drops.length }))));
 await b.close(); server.close();

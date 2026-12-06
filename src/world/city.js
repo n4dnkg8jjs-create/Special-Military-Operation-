@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { NavGrid, BLOCK } from './nav.js';
 import { Building, KitPool, setKitCell, makeKitPool } from './buildings.js';
-import { instance, instanceRuns, trs, LODS, farLod, treeLod } from './instancer.js';
+import { instance, instanceRuns, trs, LODS, farLod, treeLod, PLACED } from './instancer.js';
+let _zeroM = null;   // (clearPlants)
 import { Terrain } from './terrain.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -625,7 +626,7 @@ export class City {
     // three crossed quads per clump
     const qs = [0, 1, 2].map(i => { const q = new THREE.PlaneGeometry(1, 1); q.translate(0, 0.5, 0); q.rotateY(i * Math.PI / 3); return q; });
     const gg = mergeGeometries(qs); const nrm = gg.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0); // light like the ground
-    const tpl = new THREE.Mesh(gg, mat);
+    const tpl = new THREE.Mesh(gg, mat); tpl.name = 'grass_clumps';
     const N = this.splatN, k = N / MAP_SIZE, o = MAP_SIZE / 2, mats = [], cols = [];
     const maxN = this.grassMax || 80000;
     for (let i = 0; i < maxN * 3.2 && mats.length < maxN; i++) {
@@ -1296,8 +1297,19 @@ export class City {
     for (let i = 0; i < 120; i++) { const x = (this.rng() - .5) * (MAP_SIZE - 40), z = (this.rng() - .5) * (MAP_SIZE - 40), sz = 2 + this.rng() * 4; if (this.terrain.cutSDF(x, z) < sz + 2) continue; this.addCrater(x, z, sz); }
     if (T) { const m = []; for (let i = 0; i < 18; i++) { const x = (this.rng() - .5) * (MAP_SIZE - 60), z = (this.rng() - .5) * (MAP_SIZE - 60); const idx = this.nav.idx(x, z); if (idx >= 0 && this.nav.cost[idx] < 5 && !onRoad(x, z, 4)) m.push(trs(x, this.tplBaseY(T[0], x, z), z, this.rng() * 6)); } instance(this.scene, T[0], m); }
   }
+  // grass / weed / crop clumps inside a fresh crater go (they stood in the bowl through the blast); instances collapsed in place
+  clearPlants(x, z, r) {
+    const r2 = r * r, Z = _zeroM ||= new THREE.Matrix4().makeScale(0, 0, 0);
+    for (const P of PLACED) {
+      if (!/^grass_clumps$|_clump$/.test(P.template?.name || '')) continue;
+      const hit = new Set(); P.matrices.forEach((M, j) => { const e = M.elements, dx = e[12] - x, dz = e[14] - z; if (dx * dx + dz * dz < r2) hit.add(j); });
+      if (!hit.size) continue;
+      for (const [meshes, idx] of P.parts) for (let i = 0; i < idx.length; i++) if (hit.has(idx[i])) for (const m of meshes) if (m.isInstancedMesh) { m.setMatrixAt(i, Z); m.instanceMatrix.needsUpdate = true; }
+    }
+  }
   addCrater(x, z, size, cell = null) {
     if (!this.craterMesh) { (this.pendingCraters ||= []).push([x, z, size, cell]); return; }
+    this.clearPlants(x, z, size * 0.5);
     if (this.terrain && this.terrain.cutSDF(x, z) < size * 0.68 + 0.3) return; // decal (radius ~0.63 size) would hang over a trench
     const c = this.craterMesh; if (c.count >= this.craterCap) return;
     // the decal is a flat card: on uneven ground (crater bowl / rim, parapet, rubble, balka slope) it would hang in the air
