@@ -252,7 +252,7 @@ export class Terrain {
         let best = 1e9, side = 0;
         for (let i = 0; i < r.pts.length - 1; i++) { const [ax, az] = r.pts[i], [bx, bz] = r.pts[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz; let t = ((x - ax) * dx + (z - az) * dz) / L2; t = Math.max(0, Math.min(1, t)); const px = ax + dx * t - x, pz = az + dz * t - z, d = Math.hypot(px, pz); if (d < best) { best = d; side = Math.sign(dx * (z - az) - dz * (x - ax)); } }
         // machine-dug, but slumped: the edges wander a little
-        best += (vnoise(x * 0.35 + 2.2, z * 0.35 + 6.1) - 0.5) * 0.7;
+        if (!r.crisp) best += (vnoise(x * 0.35 + 2.2, z * 0.35 + 6.1) - 0.5) * 0.7;   /* (crisp: a cut against concrete - bridges v4) */
         if (best > r.reach) continue; hit = true;
         if (best < r.top) { neg = Math.min(neg, best < r.bot ? -r.depth : -r.depth * Math.pow(Math.max(0, 1 - (best - r.bot) / (r.top - r.bot)), r.soft ? 1.6 : 0.85)); if (!r.soft) hard = true; }
         const bd = best - r.top - 0.4; if (side === r.bermSide && bd > 0 && bd < r.bermW) { const hb = r.bermH * Math.sin(Math.PI * bd / r.bermW) ** 0.8 * (0.75 + 0.5 * vnoise(x * 0.45 + 1.3, z * 0.45 + 8.8)); if (hb > pos) { pos = hb; posR = r; } }

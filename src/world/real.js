@@ -1030,7 +1030,7 @@ const Real = {
   // earth dam with a culvert through it, the usual crossing of these rivers. Vehicles cross nowhere else (nav.veh = 2 on
   // the water); men wade, slowly.
   // water v2: the surface height at (x, z) or null (shells / bullets / waders: combat.js, particles.js); not on a standing bridge deck
-  waterY(x, z) { if (!this.water) return null; const k = this.nav.idx(x, z); return k >= 0 && this.water[k] && !this.bridges?.at(x, z) ? -RIVER.water : null; },
+  waterY(x, z) { if (!this.water) return null; const k = this.nav.idx(x, z); if (k < 0 || !this.water[k] || this.bridges?.at(x, z)) return null; const sy = this.bridges?.slabY(x, z); return sy != null && sy > -RIVER.water ? null : -RIVER.water; },
   brs() { return this.bridges ||= new Bridges(this); },
   collapseBridge(i) { this.bridges?.collapse(i, this.game); },
   riverReal(l, soft, N, half) {
@@ -1053,13 +1053,19 @@ const Real = {
       const g0 = T.heightAt(C[0], C[1]);   /* (the bed: ground less the cut - the height field is rebuilt later) */
       T.addRelief({ type: 'ditch', pts: G, top: 7, bot: 3.2, depth: 2.4, bermSide: 0, bermW: 0, bermH: 0, soft: true, reach: 8 });
       BR.add(C, [ux, uz], hw, span, g0 - 2.4);
+      /* bridges v4: under the deck the channel is cut flat to the bed between the abutment walls, lined at the sides by retaining
+         walls (bridges.js) - the banks used to run up under the span (the beams sat in the soil and a fallen span had nowhere to go) */
+      { const Wd = 2 * hw + 2.6, e = span / 2 - 0.5, n = Math.ceil((Wd + 0.4) / 0.5);
+        for (let q = 0; q <= n; q++) { const Z = -(Wd / 2 + 0.2) + q * (Wd + 0.4) / n, at = X => [C[0] + X * ux - Z * uz, C[1] + X * uz + Z * ux];
+          T.addRelief({ type: 'ditch', pts: [at(-e), at(e)], top: 0.5, bot: 0.3, depth: 2.4, bermSide: 0, bermW: 0, bermH: 0, crisp: true, reach: 1 }); } }
       gapEnds.add(A); gapEnds.add(B);
       /* the water strip on through the channel (a little into the runs' end caps) */
       const b0 = pos.length / 3; let along = 0;
       for (let i = 0; i < G.length; i++) {
         const a = G[Math.max(0, i - 1)], c = G[Math.min(G.length - 1, i + 1)], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L;
         if (i) along += Math.hypot(G[i][0] - G[i - 1][0], G[i][1] - G[i - 1][1]);
-        for (const [o, al] of [[1, 0], [0.6, 1], [0, 1], [-0.6, 1], [-1, 0]]) { pos.push(G[i][0] + nx * 5.4 * o, -W.water, G[i][1] + nz * 5.4 * o); uv.push(5.4 * o / 7, along / 7); col.push(1, 1, 1, al); }
+        const ws = Math.max(5.4, span / 2 * sinA + 1.2), oi = ws > 5.4 ? 0.86 : 0.6;   /* (wide enough for the cut under the deck) */
+        for (const [o, al] of [[1, 0], [oi, 1], [0, 1], [-oi, 1], [-1, 0]]) { pos.push(G[i][0] + nx * ws * o, -W.water, G[i][1] + nz * ws * o); uv.push(ws * o / 7, along / 7); col.push(1, 1, 1, al); }
         if (i) for (let q = 0; q < 4; q++) { const kk = b0 + i * 5 + q, j = kk - 5; idx.push(j, kk, j + 1, j + 1, kk, kk + 1); }
       }
       /* nav: the channel is water (no vehicles, men wade) except the deck itself */
@@ -1126,7 +1132,7 @@ const Real = {
     water.name = 'river_water'; water.renderOrder = 1; water.receiveShadow = true; this.scene.add(water);
     if (BR.list.length) {
       BR.build(this.scene, { concrete: new THREE.MeshStandardMaterial({ color: 0x9a968d, roughness: 0.95 }), steel: new THREE.MeshStandardMaterial({ color: 0x4a4c48, roughness: 0.7, metalness: 0.4 }) });
-      if (!this._brGH) { this._brGH = true; const base = this.groundHeight.bind(this); this.groundHeight = (x, z) => { const b = BR.at(x, z); return b ? b.deckY : base(x, z); }; }   /* (on a standing deck: its top) */
+      if (!this._brGH) { this._brGH = true; const base = this.groundHeight.bind(this); this.groundHeight = (x, z) => { const b = BR.at(x, z); if (b) return b.deckY; const g = base(x, z), s = BR.slabY(x, z); return s != null && s > g ? s : g; }; }   /* (on a standing deck: its top; on a fallen span: its slab - bridges v4) */
     }
     water.onBeforeRender = () => { rip.offset.y = (performance.now() * 0.000006) % 1; uT.value = performance.now() / 1000; };   /* (~4 cm/s) */
     /* culverts where the water meets a dam: the end of a concrete pipe lying out of the bank, half under water (a wall set

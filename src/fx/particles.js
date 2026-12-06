@@ -365,9 +365,10 @@ export class FX {
     this.smoke.spawn({ x: pos.x, y: pos.y, z: pos.z, vy: 0.8, life: 1.6 + load, size0: 0.25, size1: 1.6 + load * 1.5, r: 0.22, g: 0.22, b: 0.22, a0: 0.25 + load * 0.3, a1: 0, drag: 1.5, wind: this.wind });
   }
   // one thrown fragment (kind: shard | clod | chunk; s = size in m)
-  fragment(kind, x, y, z, vx, vy, vz, s) {
+  // (fl = floor height, default the ground plane; wy = a water surface above it: the piece splashes in and sinks slowly)
+  fragment(kind, x, y, z, vx, vy, vz, s, fl = 0, wy = null) {
     const K = this.frag[kind], L = K.list, R = Math.random; if (L.length >= K.cap) L.shift();
-    L.push({ x, y, z, vx, vy, vz, s, ax: kind === 'shard' ? 1 : 0.8 + R() * 0.5, az: kind === 'shard' ? 1 : 0.7 + R() * 0.5, drag: kind === 'shard' ? 0.25 : 0.1,
+    L.push({ x, y, z, vx, vy, vz, s, fl, wy, ax: kind === 'shard' ? 1 : 0.8 + R() * 0.5, az: kind === 'shard' ? 1 : 0.7 + R() * 0.5, drag: kind === 'shard' ? 0.25 : 0.1,
       r0: R() * 6.28, r1: R() * 6.28, r2: R() * 6.28, w0: (R() - .5) * (kind === 'shard' ? 40 : 14), w1: (R() - .5) * (kind === 'shard' ? 40 : 14), t: 0, rest: false });
   }
   update(dt, camPos) {
@@ -441,7 +442,9 @@ export class FX {
       for (let i = 0; i < L.length; i++) {
         const d = L[i]; d.t += dt; if (d.t > 20) continue;
         if (!d.rest) { d.vy -= 9.8 * dt; const k = Math.exp(-d.drag * dt); d.vx *= k; d.vz *= k; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.r0 += d.w0 * dt; d.r1 += d.w1 * dt;
-          const fl = d.s * 0.3; if (d.y < fl) { d.y = fl; d.vy *= -0.3; d.vx *= 0.45; d.vz *= 0.45; d.w0 *= 0.4; d.w1 *= 0.4; if (Math.abs(d.vy) < 0.8) { d.rest = true; d.r0 = Math.round(d.r0 / Math.PI) * Math.PI; } } }   // (comes to rest lying flat)
+          if (d.wy != null && d.y < d.wy && d.vy < 0) { d.vx *= 0.25; d.vz *= 0.25; d.vy *= 0.15; d.w0 *= 0.3; d.w1 *= 0.3; d.drag = 3; if (d.wy > d.fl + 0.05) this.splash({ x: d.x, y: d.wy, z: d.z }, d.s > 0.25 ? 1.3 : 0.6); d.wy = null; d.sink = true; }
+          if (d.sink) d.vy = Math.max(d.vy, -1.2);   /* (sinking: water drag) */
+          const fl = (d.fl || 0) + d.s * 0.3; if (d.y < fl) { d.y = fl; d.vy *= -0.3; d.vx *= 0.45; d.vz *= 0.45; d.w0 *= 0.4; d.w1 *= 0.4; if (Math.abs(d.vy) < 0.8) { d.rest = true; d.r0 = Math.round(d.r0 / Math.PI) * Math.PI; } } }   // (comes to rest lying flat)
         if (w < K.cap) { m.compose(v.set(d.x, d.y, d.z), q.setFromEuler(e.set(d.r0, d.r1, d.r2)), sc.set(d.s * d.ax, d.s, d.s * d.az)); K.mesh.setMatrixAt(w, m); }
         L[w++] = d;
       }

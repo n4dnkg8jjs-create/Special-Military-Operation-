@@ -281,3 +281,15 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   atlas texels (MultiCam tile / coyote / black / mag / red), skin weights from the nearest old vertex of the same pouch. Built
   once, shared by every preset (~0.1-0.5 s at load, +4.7-5.6k verts per preset). Tourniquet + drinking tube stay as modelled.
   aim.html `bind=1` (bind pose) / `old=1` (globalThis.__noGearV8 = old kit) for comparisons; nrb.mjs prints gearMs / gearAdd.
+- Gear v8.1 (s9): the 'mag2' pouches are 75 x 47-57 mm = single AK pouches: one mag, broad side to the carrier (gearKit magTop
+  `turn`); v8 stood two mags edge-on pointing out of the chest (owner: 'mags are sideways'). aim.html `dims=1` prints the groups.
+- Bridges v4 (s9): bridges.js collapse() starts a fall instead of snapping: the pier (+ footing) is blown out (rubble blocks
+  beside the deck), each half is a slab hinged at the BOTTOM of its beam ends on the abutment seat (b.P), swung down by gravity
+  (3 g cos th / 2 L, 4 substeps) until its underside meets terrain.heightAt (ground up in the beams = bank fill, ignored) or the
+  other half (only past 0.1 rad: the ends crush past each other at the joint); bounce 0.2, seeded delays (host = joiner).
+  Bridges.tick(dt) from game.js; impact(): splashes / waterBurst / chunks (local fx on every client), dust + sfx 'collapse' +
+  wrecking the vehicles / hitting the men on that half on the host only. city.groundHeight follows the fallen slab (slabY), so
+  men and wrecks ride it down (tick re-seats the recorded vehicles + sync()); waterY is null over a slab above water.
+  real.js cuts the channel flat to the bed under every deck (crisp ditch lines, terrain `crisp`) with concrete retaining walls
+  along both sides (bridges.js build), and the channel's water strip is widened to reach the abutments.
+  fx.fragment(kind, ..., s, floor, waterY): pieces splash into water and sink to the floor. tools/dev/bridgefall.mjs <out> = frames.

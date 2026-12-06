@@ -760,7 +760,7 @@ export class Game {
     this.update(dt);
     this.cam.update(Math.min(dt, 0.05));
     this.cullSoldiers();   // after the camera moved (was before update: a frame late, and nothing re-applied it while paused)
-    this.renderer.followShadow(this.cam.focus); this.renderer.tick(dt); if (this.city.windUniform) this.city.windUniform.value += dt; this.city.updateFalling(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale)); this.city.pool.finish();
+    this.renderer.followShadow(this.cam.focus); this.renderer.tick(dt); if (this.city.windUniform) this.city.windUniform.value += dt; this.city.updateFalling(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale)); this.city.bridges?.tick(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale)); this.city.pool.finish();
     const cp = this.renderer.camera.position; updateLods(cp);
     this.fx.update(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale), cp);
     this.blood?.update(Math.min(dt, 0.05) * (this.paused ? 0 : this.timeScale), this);
