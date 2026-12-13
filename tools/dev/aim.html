@@ -42,6 +42,8 @@ clips.forEach((clip, i) => {
   s.pos.set((i - (clips.length - 1) / 2) * 2.2, 0, 0); s.heading = 0; s.sync();
   s.play(clip, 0); s.mixer.update(0); const a = s.cur; a.time = a.getClip().duration * ph; s.mixer.update(0); s.magTick();
   if (q.get('pose') !== '0') poseTick(s, 0.016, true, true);
+  if (q.get('rq')) { const R = JSON.parse(q.get('rq')), V = new THREE.Vector3(); ['RightFingerBase', 'RightHandFinger1', 'RThumb'].forEach((n, j) => { const b = s.model.getObjectByName(n); if (!b || !R[j]) return; V.fromArray(R[j]); const a = V.length(); if (a > 1e-9) b.quaternion.setFromAxisAngle(V.divideScalar(a), a); else b.quaternion.identity(); }); }
+  if (q.get('wofs') && s.weaponObj) s.weaponObj.position.fromArray(q.get('wofs').split(',').map(Number));
   if (s.lods) for (const o of s.lods) o.visible = o.userData.variantOn && o.userData.lod === +(q.get('lod') || 0);
   scene.updateMatrixWorld(true);
   const wo = s.weaponObj, g = n => wo && wo.getObjectByName(n), bn = n => s.model.getObjectByName(n);
@@ -109,5 +111,92 @@ if (q.get('ray')) { const [x, y] = q.get('ray').split(',').map(Number), rc = new
   if (h) { const o = h.object, g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, out = { name: o.name, mat: Array.isArray(o.material) ? o.material[h.face.materialIndex]?.name : o.material.name, d: h.distance, bones: [] };
     for (const k of [h.face.a, h.face.b, h.face.c]) if (si) for (let c = 0; c < 4; c++) if (sw.getComponent(k, c) > 0.05) out.bones.push(o.skeleton.bones[si.getComponent(k, c)].name + ':' + sw.getComponent(k, c).toFixed(2));
     out.uv = g.attributes.uv ? [g.attributes.uv.getX(h.face.a), g.attributes.uv.getY(h.face.a)] : null; out.pos = [g.attributes.position.getX(h.face.a), g.attributes.position.getY(h.face.a), g.attributes.position.getZ(h.face.a)].map(v => +v.toFixed(3)); info.push(out); } }
+// ropt=N&sdf=<url>: search the right-hand finger / thumb locals (RightFingerBase, RightHandFinger1, RThumb) against the weapon's
+// signed distance grid (tools: gunsdf.py; mm int8, x -0.06.., y -0.11.., z -0.12.., 1 mm, [z][y][x]) - no penetration, finger + thumb
+// palmar surface on the grip. The rifle rides the hand socket, so one finger pose fits every clip that holds it.
+if (+q.get('ropt')) {
+  const s = men[Math.max(0, k)], wo = s.weaponObj, sd = new Int8Array(await (await fetch(q.get('sdf'))).arrayBuffer());
+  const NX = 121, NY = 241, NZ = 261, X0 = -0.06, Y0 = -0.11, Z0 = -0.12;
+  const at = (x, y, z) => sd[(Math.min(NZ - 1, Math.max(0, z)) * NY + Math.min(NY - 1, Math.max(0, y))) * NX + Math.min(NX - 1, Math.max(0, x))];
+  const sdf = p => { const fx = (p.x - X0) * 1000, fy = (p.y - Y0) * 1000, fz = (p.z - Z0) * 1000; if (fx < 0 || fy < 0 || fz < 0 || fx > NX - 1 || fy > NY - 1 || fz > NZ - 1) return 60;
+    const x = Math.floor(fx), y = Math.floor(fy), z = Math.floor(fz), u = fx - x, v = fy - y, w = fz - z; let r = 0;
+    for (let c = 0; c < 8; c++) { const a = c & 1, b = (c >> 1) & 1, d = c >> 2; r += at(x + a, y + b, z + d) * (a ? u : 1 - u) * (b ? v : 1 - v) * (d ? w : 1 - w); } return r; };
+  const names = ['RightFingerBase', 'RightHandFinger1', 'RThumb'], bones = names.map(n => s.model.getObjectByName(n)), HB = ['RightHand', ...names], sets = [];
+  s.model.traverse(o => { if (!o.isSkinnedMesh) return; let vis = true; for (let p = o; p; p = p.parent) if (p.visible === false) vis = false; if (!vis) return;
+    const bi = HB.map(n => o.skeleton.bones.findIndex(b => b.name === n)), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, idx = [];
+    for (let j = 0; j < si.count; j++) { let best = -1, bw = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(j, c); if (w > bw) { bw = w; best = si.getComponent(j, c); } } const h = bi.indexOf(best); if (h >= 0) idx.push(j, h); }
+    if (idx.length) sets.push([o, idx]); });
+  const hand = s.model.getObjectByName('RightHand'), inv = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), V3 = new THREE.Vector3();
+  const setP = x => { for (let i = 0; i < 3; i++) { V3.set(x[3 * i], x[3 * i + 1], x[3 * i + 2]); const a = V3.length(); bones[i].quaternion.copy(a > 1e-9 ? Q.setFromAxisAngle(V3.divideScalar(a), a) : Q.identity()); } hand.updateMatrixWorld(true); };
+  const KF = +(q.get('kf') || 1), KT = +(q.get('kt') || 0.6), NEAR = +(q.get('near') || 4), KC = +(q.get('kc') || 0.004), KCT = +(q.get('kct') || 0.002);
+  const evalP = x => { setP(x); inv.copy(wo.matrixWorld).invert(); let pen = 0, n = 0; const fn = [0, 0, 0, 0], fc = [0, 0, 0, 0], cl = [0, 0, 0, 0], pg = [0, 0, 0, 0], dmin = [99, 99, 99, 99];
+    for (const [o, idx] of sets) for (let j = 0; j < idx.length; j += 2) { o.getVertexPosition(idx[j], P); o.localToWorld(P).applyMatrix4(inv); const d = sdf(P), h = idx[j + 1];
+      pen += Math.max(0, 1.2 - d) ** 2; n++; pg[h] += Math.max(0, 1.2 - d) ** 2; dmin[h] = Math.min(dmin[h], d); fc[h]++; if (d < NEAR) fn[h]++; cl[h] += Math.min(Math.max(d - 0.5, 0), 25); }
+    const near = (fn[1] + fn[2]) / Math.max(1, fc[1] + fc[2]), th = fn[3] / Math.max(1, fc[3]);
+    let reg = 0; for (let i = 0; i < 3; i++) reg += Math.max(0, Math.hypot(x[3 * i], x[3 * i + 1], x[3 * i + 2]) - 2.0) ** 2;
+    return { sc: pen / n * 30 - KF * near - KT * th + KC * (cl[1] + cl[2]) / Math.max(1, fc[1] + fc[2]) + KCT * cl[3] / Math.max(1, fc[3]) + reg * 5, pen: pen / n, near, th, cl: cl.map((c, i) => +(c / Math.max(1, fc[i])).toFixed(1)), pg: pg.map((c, i) => +(c / Math.max(1, fc[i])).toFixed(2)), dmin: dmin.map(v => +v.toFixed(1)) }; };
+  const D2R = Math.PI / 180;
+  if (q.get('grid')) {   /* structured: knuckle axis from the mesh, grid over the two curls (+ paddle roll), then the thumb alone */
+    const loc = new THREE.Vector3(); bones.forEach(b => b.quaternion.identity()); hand.updateMatrixWorld(true);
+    const pts = [[], [], [], []]; for (const [o, idx] of sets) for (let j = 0; j < idx.length; j += 2) { o.getVertexPosition(idx[j], loc); o.localToWorld(loc); hand.worldToLocal(loc); pts[idx[j + 1]].push(loc.clone()); }
+    const f = bones[1].position.clone().normalize(), c = new THREE.Vector3(); pts[1].forEach(p => c.add(p)); c.divideScalar(pts[1].length);
+    /* PCA (power iteration) of the knuckle verts orthogonal to f */
+    const C = [0, 0, 0, 0, 0, 0, 0, 0, 0]; for (const p of pts[1]) { const d = p.clone().sub(c); d.addScaledVector(f, -d.dot(f)); const v = [d.x, d.y, d.z]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i * 3 + j] += v[i] * v[j]; }
+    let sx = new THREE.Vector3(1, 0.3, 0.2); for (let it = 0; it < 50; it++) { sx.set(C[0] * sx.x + C[1] * sx.y + C[2] * sx.z, C[3] * sx.x + C[4] * sx.y + C[5] * sx.z, C[6] * sx.x + C[7] * sx.y + C[8] * sx.z).normalize(); }
+    const nrm = new THREE.Vector3().crossVectors(sx, f).normalize();
+    const QA = new THREE.Quaternion(), QB = new THREE.Quaternion();
+    const toX = (a1, a2, r1, th) => { const out = []; QA.setFromAxisAngle(sx, a1 * D2R).multiply(QB.setFromAxisAngle(f, r1 * D2R)); const v1 = new THREE.Vector3(QA.x, QA.y, QA.z), w1 = 2 * Math.acos(Math.min(1, Math.abs(QA.w))) * Math.sign(QA.w || 1); const n1 = v1.length() > 1e-9 ? v1.normalize().multiplyScalar(w1) : v1;
+      out.push(n1.x, n1.y, n1.z); const n2 = sx.clone().multiplyScalar(a2 * D2R); out.push(n2.x, n2.y, n2.z); out.push(...th); return out; };
+    const th0 = [0, 0, 0]; let g = null;
+    const KP = +(q.get('kp') || 0.05), TM = +(q.get('tmax') || 0.04);
+    const scF = r => r.pen * 30 + KC * (r.cl[1] + r.cl[2]) + KP * r.cl[0] - KF * r.near;
+    const evT = (t, a1, a2, r1) => { wo.position.set(t[0], t[1], t[2]); wo.updateMatrixWorld(true); return evalP(toX(a1, a2, r1, th0)); };
+    if (q.get('slide')) {   /* weapon offset in the hand (weapon frame) + curls, (1+1)-ES with restarts */
+      for (let rs = 0; rs < 6; rs++) {
+        let cur = { t: [0, 0, rs ? -0.03 * Math.random() : 0], a1: -60 + 120 * Math.random(), a2: -60 + 120 * Math.random(), r1: 0 }; cur.r = evT(cur.t, cur.a1, cur.a2, cur.r1); cur.sc = scF(cur.r);
+        for (let it = 0; it < 900; it++) { const k = it < 300 ? 1 : it < 650 ? 0.35 : 0.1, R = () => Math.random() * 2 - 1;
+          const c = { t: cur.t.map(v => THREE.MathUtils.clamp(v + R() * 0.012 * k, -TM, TM)), a1: THREE.MathUtils.clamp(cur.a1 + R() * 40 * k, -130, 130), a2: THREE.MathUtils.clamp(cur.a2 + R() * 40 * k, -130, 130), r1: THREE.MathUtils.clamp(cur.r1 + R() * 10 * k, -25, 25) };
+          c.r = evT(c.t, c.a1, c.a2, c.r1); c.sc = scF(c.r); if (c.sc < cur.sc) cur = c; }
+        if (!g || cur.sc < g.sc) g = cur;
+      }
+      wo.position.set(...g.t); wo.updateMatrixWorld(true);
+    } else
+    for (let a1 = -120; a1 <= 120; a1 += 6) for (let a2 = -120; a2 <= 120; a2 += 6) for (const r1 of [-20, 0, 20]) { const x = toX(a1, a2, r1, th0), r = evalP(x); const sc = scF(r); if (!g || sc < g.sc) g = { sc, a1, a2, r1, r }; }
+    let bt = { x: th0, sc: 1e9 }; for (let it = 0; it < 2500; it++) { const sig = it < 800 ? 1.2 : it < 1800 ? 0.35 : 0.1; const th = it ? bt.x.map(v => v + (Math.random() * 2 - 1) * sig) : th0;
+      const r = evalP(toX(g.a1, g.a2, g.r1, th)), sc = r.pg[3] * 30 + KCT * r.cl[3] - KT * r.th + Math.max(0, Math.hypot(...th) - 2.2) ** 2 * 5; if (sc < bt.sc) bt = { x: th, sc, r }; }
+    const xb = toX(g.a1, g.a2, g.r1, bt.x); setP(xb);
+    info.push({ axes: { f: f.toArray(), s: sx.toArray(), n: nrm.toArray() }, fing: { t: g.t, a1: g.a1, a2: g.a2, r1: g.r1, r: g.r }, thumb: bt, q: bones.map(b => b.quaternion.toArray().map(v => +v.toFixed(4))) });
+    scene.updateMatrixWorld(true); renderer.render(scene, cam);
+  } else {
+  const x0 = []; for (const b of bones) { const q0 = b.quaternion.clone(); if (q0.w < 0) q0.set(-q0.x, -q0.y, -q0.z, -q0.w); const a = 2 * Math.acos(Math.min(1, q0.w)), sn = Math.sqrt(Math.max(1e-12, 1 - q0.w * q0.w)); x0.push(q0.x / sn * a, q0.y / sn * a, q0.z / sn * a); }
+  const r0 = evalP(x0); let best = { x: x0.slice(), r: r0 };
+  const N = +q.get('ropt'), rnd = () => (Math.random() * 2 - 1);
+  for (let it = 0; it < N; it++) {
+    const sig = it < N * 0.3 ? 0.9 : it < N * 0.7 ? 0.3 : 0.08, x = best.x.map(v => v + rnd() * sig * (Math.random() < 0.5 ? 1 : 0));
+    const r = evalP(x); if (r.sc < best.r.sc) best = { x, r };
+  }
+  setP(best.x);
+  info.push({ start: { x: x0.map(v => +v.toFixed(3)), r: r0 }, best: { x: best.x.map(v => +v.toFixed(3)), r: best.r }, q: bones.map(b => b.quaternion.toArray().map(v => +v.toFixed(4))) });
+  scene.updateMatrixWorld(true); renderer.render(scene, cam);
+  }
+}
+// rhdump=1: right-hand verts in the RightHand frame with the finger bones at identity (bind locals), weights of [hand, FingerBase,
+// Finger1, RThumb] (the rest counted as hand), finger pivots, and the weapon frame (socket) in the hand frame
+if (q.get('rhdump')) { const s = men[Math.max(0, k)], hand = s.model.getObjectByName('RightHand'), names = ['RightFingerBase', 'RightHandFinger1', 'RThumb'], bones = names.map(n => s.model.getObjectByName(n));
+  bones.forEach(b => b.quaternion.identity()); hand.updateMatrixWorld(true); const P = new THREE.Vector3(), out = [];
+  s.model.traverse(o => { if (!o.isSkinnedMesh) return; let vis = true; for (let p = o; p; p = p.parent) if (p.visible === false) vis = false; if (!vis) return;
+    const HB = ['RightHand', ...names], bi = HB.map(n => o.skeleton.bones.findIndex(b => b.name === n)), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, ix = o.geometry.index;
+    const keep = new Map();
+    for (let j = 0; j < si.count; j++) { const w = [0, 0, 0, 0]; let tot = 0, dom = -1, bw = 0; for (let c = 0; c < 4; c++) { const ww = sw.getComponent(j, c), b = si.getComponent(j, c); tot += ww; if (ww > bw) { bw = ww; dom = b; } const h = bi.indexOf(b); if (h >= 0) w[h] += ww; }
+      if (bi.indexOf(dom) < 0) continue; w[0] += tot - w[0] - w[1] - w[2] - w[3]; o.getVertexPosition(j, P); o.localToWorld(P); hand.worldToLocal(P); keep.set(j, out.length); out.push([P.x, P.y, P.z, ...w].map(v => +v.toFixed(5))); }
+    if (ix) { const tri = []; for (let t = 0; t < ix.count; t += 3) { const a = keep.get(ix.getX(t)), b = keep.get(ix.getX(t + 1)), c = keep.get(ix.getX(t + 2)); if (a != null && b != null && c != null) tri.push(a, b, c); } (globalThis.__tris = globalThis.__tris || []).push(...tri); } });
+  const sock = s.sockets.R; info.push({ v: out, tri: globalThis.__tris || [], fb: bones[0].position.toArray(), f1: bones[1].position.toArray(), th: bones[2].position.toArray(), sockP: sock.position.toArray(), sockQ: sock.quaternion.toArray() }); }
+// rh=1: right-hand vertices (dominant bone RightHand / RightFingerBase / RightHandFinger1 / RThumb) CPU-skinned into soldier i's weapon frame
+if (q.get('rh')) { const s = men[Math.max(0, k)], wo = s.weaponObj, inv = new THREE.Matrix4().copy(wo.matrixWorld).invert(), P = new THREE.Vector3(), HB = ['RightHand', 'RightFingerBase', 'RightHandFinger1', 'RThumb'], out = [];
+  s.model.traverse(o => { if (!o.isSkinnedMesh) return; let vis = true; for (let p = o; p; p = p.parent) if (p.visible === false) vis = false; if (!vis) return;
+    const bi = HB.map(n => o.skeleton.bones.findIndex(b => b.name === n)), si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight;
+    for (let j = 0; j < si.count; j++) { let best = -1, bw = 0; for (let c = 0; c < 4; c++) { const w = sw.getComponent(j, c); if (w > bw) { bw = w; best = si.getComponent(j, c); } } const h = bi.indexOf(best); if (h < 0) continue;
+      o.getVertexPosition(j, P); o.localToWorld(P).applyMatrix4(inv); out.push(h, +P.x.toFixed(4), +P.y.toFixed(4), +P.z.toFixed(4)); } });
+  info.push({ rh: out }); }
 window.__info = q.get("dims") ? assets.gltf.soldier_ua.scene.userData.gearDims : info; window.__done = true;
 </script></body></html>

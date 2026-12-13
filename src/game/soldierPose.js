@@ -36,7 +36,7 @@ const D2R = Math.PI / 180;
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _pq = new THREE.Quaternion();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _ax = new THREE.Vector3(), _ax2 = new THREE.Vector3();
 const _u = new THREE.Vector3(), _w = new THREE.Vector3(), _lat = new THREE.Vector3(), _tg = new THREE.Vector3(), _hq = new THREE.Quaternion(), _m = new THREE.Matrix4(), _UP = new THREE.Vector3(0, 1, 0);
-const BONES = ['Spine', 'Spine1', 'Neck', 'Head', 'RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftShoulder', 'RightShoulder', 'LeftUpLeg', 'RightUpLeg', 'LeftFingerBase', 'LeftHandFinger1', 'LThumb'];
+const BONES = ['Spine', 'Spine1', 'Neck', 'Head', 'RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftShoulder', 'RightShoulder', 'LeftUpLeg', 'RightUpLeg', 'LeftFingerBase', 'LeftHandFinger1', 'LThumb', 'RightFingerBase', 'RightHandFinger1', 'RThumb'];
 // twist helpers (twist.py): ArmTwist = -C_ARM x the upper arm's twist, ForeArmTwist = K_FORE x the hand's twist about the forearm,
 // (v15: followed continuously, no fade - twist_rebake.py bakes the clips the same way); arms_v2: ElbowHelper = half the ForeArm local,
 // ShoulderHelper = half of (Arm x ArmTwist) - the joint rings ride them instead of collapsing in a two-bone blend
@@ -236,6 +236,18 @@ function gripHand(s, b, wo, gl) {
   if (b.LThumb) { b.LThumb.quaternion.setFromAxisAngle(HF.f, G.th * D2R); if (G.th2) b.LThumb.quaternion.multiply(_q.setFromAxisAngle(HF.s, G.th2 * D2R)); }
 }
 
+// grip v2 TRIGGER HAND: the clips' right hand held the AK pistol grip with a nearly flat finger paddle (fingers straight out past the
+// grip's left side, thumb inside the receiver). The rifle rides the hand socket, so one finger pose fits every clip that holds it:
+// fitted against the rifle's signed distance field (tools/dev/aim.html rq= / rhdump=): fingers curled across the left side of the
+// grip under the guard, thumb forward along the right side of the receiver. Rotation vectors of the bone locals.
+export const RGRIP = { on: true, fb: [0.0502, 0.321, 0.5128], f1: [0.8809, 0.8407, 1.3789], th: [-0.0345, -0.9976, 1.2991] };
+const _rgq = ['fb', 'f1', 'th'].map(k => { const v = new THREE.Vector3().fromArray(RGRIP[k]), a = v.length(); return new THREE.Quaternion().setFromAxisAngle(v.divideScalar(a || 1), a); });
+function rightGrip(b) {
+  if (b.RightFingerBase) b.RightFingerBase.quaternion.copy(_rgq[0]);
+  if (b.RightHandFinger1) b.RightHandFinger1.quaternion.copy(_rgq[1]);
+  if (b.RThumb) b.RThumb.quaternion.copy(_rgq[2]);
+}
+
 // aim v1 HEAD: the clips bow the head ~50 deg below level onto the AK's low comb (chin on the chest, eyes on the ground) and still
 // hold the eye 3.6 cm above the sight line. Real shooters push the head FORWARD (neck bent down, head tipped back up: face
 // ~AIM.face below level, eye down onto the sights). Neck bend / head tip are chosen per frame from a small grid: face pitch near
@@ -293,9 +305,11 @@ export function poseTick(s, dt, mixed, near, camD = 0) {
   const restored = pl.applied && !mixed;
   if (restored) restore(pl);
   const wo0 = s.weaponObj, gp = aiming && near && camD < 45 && GRIP.on !== false && wo0 && s.wSock === 'R' && wo0.visible !== false && !s.dropped && !(s.launcherT > 0) && !/^pistol|launcher/.test(s.curName || '') ? gripOf(wo0) : null;
-  if ((!rec && !D && !gp) || !near) { pl.applied = false; if (restored) driveTwist(s); return; }
+  const rg = near && RGRIP.on !== false && wo0 && s.wSock === 'R' && wo0.visible !== false && !s.dropped && !D && !(s.launcherT > 0) && /^ak/.test(s.weaponKey || '') && !/^pistol|launcher/.test(s.curName || '');
+  if ((!rec && !D && !gp && !rg) || !near) { pl.applied = false; if (restored) driveTwist(s); return; }
   snapshot(pl);
   const b = pl.b;
+  if (rg) rightGrip(b);
   if (gp) { wo0.updateWorldMatrix(true, false); if (AIM.on !== false) aimHead(s, b, wo0); gripHand(s, b, wo0, gp); }
   if (rec) {
     // support hand on the weapon, in the weapon's frame, before anything moves

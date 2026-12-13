@@ -570,26 +570,59 @@ def _ak_barrel(B, brake='ak74', front_sight=True, gas_vents=True, cleaning_rod=T
 
 
 def _ak_grip(B, kind='plum', style='ak74m'):
-    """pistol grip (horizontal superellipse sections along a back-raked axis) + trigger guard + trigger"""
+    """pistol grip + trigger guard + trigger. v2: lofted between a FRONT and a BACK side-profile curve (profile space, top inside
+    the receiver floor): ~20 deg rake (AK grips 17-24 deg), finger front gently convex, small web hollow under the receiver tang,
+    palm swell on the back strap, heel flare, bottom cut square to the grip axis with rounded edges; sections egg-shaped (back strap
+    fuller than the finger front). AK-12 2020: narrower circumference, no finger grooves, polymer trigger guard moulded with it."""
     P, C = _akP, _akC
     if style == 'ak74m':
-        lv = [(0.036, 0.012, 0.048, 0.0280), (0.026, 0.009, 0.047, 0.0290), (0.006, 0.004, 0.045, 0.0300), (-0.022, -0.003, 0.044, 0.0302),
-              (-0.046, -0.009, 0.044, 0.0300), (-0.062, -0.013, 0.045, 0.0296), (-0.070, -0.015, 0.044, 0.0282), (-0.075, -0.016, 0.037, 0.0225)]
-    else:   # AK-12 2020: slimmer straight grip
-        lv = [(0.036, 0.012, 0.043, 0.0265), (0.026, 0.009, 0.042, 0.027), (0.0, 0.002, 0.040, 0.0275), (-0.035, -0.007, 0.039, 0.0275),
-              (-0.064, -0.013, 0.040, 0.0275), (-0.073, -0.015, 0.039, 0.0255), (-0.078, -0.016, 0.034, 0.020)]
-    rings = []
-    for y, zc, d, w in lv:
-        e = superell(w, d, n=14, p=2.6)          # (x, z) section
-        r = np.stack([e[:, 0], np.full(len(e), y - AK_O[1]), e[:, 1] + zc - AK_O[0]], 1)
-        rings.append(r)
-    B.loft(rings, kind, angle=50, bevel=0.0, wn=False)
-    # moulded texture: vertical ribs at the back strap, stipple panels on the sides
-    for sx in (1, -1):
-        B.fx.append(fx_pattern(G(sx * 0.0150, -0.024, -0.003), sx * XL, np.array([0, 1, -0.24]), 0.024, 0.064, pat_stipple(7 + sx, 0.45),
-                               depth=0.0003, kinds=[kind], facing=0.5))
-        B.fx.append(fx_rect(G(sx * 0.0151, -0.024, -0.003), sx * XL, np.array([0, 1, -0.24]), 0.026, 0.066, depth=0.0003, mode='frame', kinds=[kind], facing=0.5, radius=0.6))
-    B.fx.append(fx_pattern(G(0, -0.030, -0.027), np.array([0, 0.24, -1]), UP, 0.016, 0.07, pat_ribs(0.0028, 0.45, 0), depth=0.00045, kinds=[kind], facing=0.4))
+        F = [(0.033, 0.040), (0.0315, 0.028), (0.0275, 0.012), (0.0225, -0.008), (0.0170, -0.028), (0.0120, -0.047), (0.0080, -0.062), (0.0055, -0.069)]
+        K = [(-0.010, 0.040), (-0.0135, 0.028), (-0.0175, 0.016), (-0.0225, 0.000), (-0.0290, -0.022), (-0.0345, -0.044), (-0.0395, -0.064), (-0.0420, -0.0815)]
+        W = [0.0270, 0.0280, 0.0292, 0.0300, 0.0302, 0.0300, 0.0300, 0.0298]
+    else:
+        F = [(0.031, 0.040), (0.0295, 0.028), (0.0260, 0.012), (0.0215, -0.008), (0.0165, -0.028), (0.0118, -0.047), (0.0080, -0.063), (0.0058, -0.071)]
+        K = [(-0.010, 0.040), (-0.0130, 0.028), (-0.0170, 0.014), (-0.0215, -0.002), (-0.0275, -0.024), (-0.0330, -0.046), (-0.0380, -0.066), (-0.0405, -0.0835)]
+        W = [0.0255, 0.0262, 0.0270, 0.0276, 0.0278, 0.0278, 0.0278, 0.0280]
+    nt = 22
+    Fs, Ks = spline(F, nt), spline(K, nt)
+    m = min(len(Fs), len(Ks)); Fs, Ks = Fs[:m], Ks[:m]
+    tt = np.linspace(0, 1, m); Ws = np.interp(tt, np.linspace(0, 1, len(W)), W)
+    def ring(f, k, w, shrink=1.0, drop=0.0):
+        c = (f + k) / 2; ax = (k - f) / 2 * shrink                 # chord half-vector, front -> back
+        nrm = np.array([ax[1], -ax[0]]); nrm /= np.linalg.norm(nrm)   # chord normal (points down / out of the bottom)
+        if nrm[1] > 0: nrm = -nrm
+        c = c + nrm * drop
+        e = superell(1.0, 2.0, n=20, p=2.5)                        # e[:,0] = x (unit width), e[:,1] = u in [-1, 1] (front -> back)
+        pts = []
+        for ex, u in e:
+            ww = w * shrink * (0.90 + 0.10 * (u + 1) / 2)           # back strap fuller than the finger front
+            zy = c + ax * u
+            pts.append(_akC(ex * ww, zy[1], zy[0]))
+        return np.array(pts)
+    rings = [ring(Fs[i], Ks[i], Ws[i]) for i in range(m)]
+    rings += [ring(Fs[-1], Ks[-1], Ws[-1], 0.93, 0.0022), ring(Fs[-1], Ks[-1], Ws[-1], 0.78, 0.0036)]   # rounded bottom edge
+    B.loft(rings, kind, angle=48, bevel=0.0, wn=False)
+    ga = np.array([0, 1, -np.tan(np.radians(20))])            # grip axis (up), for the moulded texture
+    if style == 'ak74m':
+        # moulded texture: stipple panels on the sides inside a raised frame, vertical ribs on the back strap
+        for sx in (1, -1):
+            B.fx.append(fx_pattern(G(sx * 0.0151, -0.026, -0.0045), sx * XL, ga, 0.024, 0.060, pat_stipple(7 + sx, 0.45),
+                                   depth=0.0003, kinds=[kind], facing=0.5))
+            B.fx.append(fx_rect(G(sx * 0.0152, -0.026, -0.0045), sx * XL, ga, 0.026, 0.062, depth=0.0003, mode='frame', kinds=[kind], facing=0.5, radius=0.6))
+        B.fx.append(fx_pattern(G(0, -0.034, -0.0335), np.array([0, 0.34, -0.94]), ga, 0.016, 0.06, pat_ribs(0.0028, 0.45, 0), depth=0.00045, kinds=[kind], facing=0.4))
+    else:
+        # AK-12: fine stipple over the sides, storage cap seam near the bottom
+        for sx in (1, -1):
+            B.fx.append(fx_pattern(G(sx * 0.0140, -0.028, -0.006), sx * XL, ga, 0.026, 0.066, pat_stipple(11 + sx, 0.55),
+                                   depth=0.00025, kinds=[kind], facing=0.5))
+        B.fx.append(fx_line(G(0.0141, -0.061, 0.0085), G(0.0141, -0.0725, -0.036), XL, 0.0008, depth=0.0005, kinds=[kind], facing=0.3))
+        B.fx.append(fx_line(G(-0.0141, -0.061, 0.0085), G(-0.0141, -0.0725, -0.036), XR, 0.0008, depth=0.0005, kinds=[kind], facing=0.3))
+        # moulded polymer trigger guard (2020 pattern): rounder, roomier loop, thicker
+        tg = [(0.014, 0.036), (0.066, 0.036), (0.066, 0.029), (0.058, 0.010), (0.048, 0.0015), (0.034, -0.0015), (0.022, 0.000), (0.016, 0.006),
+              (0.022, 0.0065), (0.034, 0.0050), (0.046, 0.0080), (0.054, 0.0140), (0.059, 0.029), (0.014, 0.029)]
+        B.profile(P(tg), 0.0105, kind, bevel=0.0022, seg=2, angle=40)
+        B.profile(P([(0.032, 0.034), (0.038, 0.034), (0.036, 0.020), (0.031, 0.011), (0.027, 0.011), (0.030, 0.020)]), 0.005, 'steel', bevel=0.0008, seg=1)
+        return
     # stamped trigger guard (front ends in the mag-catch housing) + trigger blade
     tg = [(0.010, 0.036), (0.060, 0.036), (0.060, 0.030), (0.050, 0.008), (0.040, 0.002), (0.018, 0.000), (0.012, 0.006), (0.018, 0.0055),
           (0.039, 0.0075), (0.048, 0.012), (0.054, 0.030), (0.010, 0.030)]
@@ -680,14 +713,21 @@ def _ak74_furniture(B, kind='plum', handguards=True, stock=True, lower=True):
     P, C, O = _akP, _akC, AK_O
     if handguards:
         if lower:   # lower handguard: U section with 4 lengthwise grip ribs per side
-            def sec(w, ybot, ytop, rib=0.0012):
+            def sec(w, ybot, ytop, rib=0.0021):
                 half = w / 2
                 pts = [(0.0, ybot)]
                 for a in np.linspace(-np.pi / 2, 0, 4)[1:]:
                     pts.append((half * 0.62 * np.cos(a) + 0.0, ybot + 0.012 * (1 + np.sin(a))))
-                ys = np.linspace(ybot + 0.013, ytop - 0.004, 7)
-                for k, y in enumerate(ys):
-                    pts.append((half + (rib if k % 2 == 1 else 0.0), y))
+                # v2: 4 flat-topped lengthwise ribs with chamfered flanks (were 3 barely raised 1.2 mm peaks: read as a flat slab)
+                y0, y1 = ybot + 0.013, ytop - 0.005
+                bw = (y1 - y0) / 9.0
+                for k in range(9):
+                    a, b2 = y0 + k * bw, y0 + (k + 1) * bw
+                    if k % 2 == 1:
+                        pts += [(half, a), (half + rib, a + bw * 0.28), (half + rib, b2 - bw * 0.28), (half, b2)]
+                    else:
+                        pts.append((half, a))
+                pts.append((half, y1))
                 pts.append((half - 0.002, ytop)); pts.append((0.0, ytop))
                 right = [(-x, y) for x, y in pts[1:-1]][::-1]
                 return np.array(pts[:-1] + [pts[-1]] + right)

@@ -293,3 +293,11 @@ Repo: github.com/n4dnkg8jjs-create/special-military-operation- (main; GitHub Pag
   real.js cuts the channel flat to the bed under every deck (crisp ditch lines, terrain `crisp`) with concrete retaining walls
   along both sides (bridges.js build), and the channel's water strip is widened to reach the abutments.
   fx.fragment(kind, ..., s, floor, waterY): pieces splash into water and sink to the floor. tools/dev/bridgefall.mjs <out> = frames.
+- Grip v2 (s9): weapons.py _ak_grip lofts the pistol grip between FRONT / BACK side-profile curves (~20 deg rake, palm swell, heel
+  flare, bottom square to the axis, egg sections); AK-12 2020 = slimmer grip + moulded polymer trigger guard; AK-74M lower handguard
+  4 flat-topped ribs. Rebuild: `WOUT=<dir> python3 tools/blender/soldiers/weapons.py ak74m ak12 ak74m_optic`, copy into assets/soldiers,
+  then `python3 tools/blender/soldiers/strip_rifle_strap.py` (the build re-adds the taut strap). Trigger hand: soldierPose.js RGRIP
+  (finger / thumb bone locals applied after the clip to near men holding an AK) - the clips' finger paddle stuck out flat past the
+  grip with the thumb inside the receiver. The hand rig has one finger hinge mid-palm + one 8 cm on, so a tight wrap is impossible:
+  fingers lie across the left side, thumb forward along the right of the receiver. Tools: tools/dev/gunsdf.py (weapon SDF grid),
+  aim.html `rq=[[fb],[f1],[th]]` (rotation vectors) / `wofs=` / `rhdump=1` / `ropt=` (`grid=1`).
